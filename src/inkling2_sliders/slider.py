@@ -158,8 +158,8 @@ def _validate(options):
     if set(options) != expected:
         raise ValueError("Inkling training requires exact model, device, data, budget, rates and EMA fields")
     require_no_weight_ema(options["ema_decay"])
-    if version("particle-sliders-core") != "0.15.2":
-        raise ValueError("install the reviewed Particle Sliders core 0.15.2")
+    if version("particle-sliders-core") != "0.15.3":
+        raise ValueError("install the reviewed Particle Sliders core 0.15.3")
     device = torch.device(options["device"])
     if device.type != "cuda" or device.index is None:
         raise ValueError("production training requires explicit CUDA placement")
