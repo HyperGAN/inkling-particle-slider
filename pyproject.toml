@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "inkling2-mini-particle-sliders"
-version = "0.2.0"
+version = "0.2.0+merge.1"
 description = "Raw routed Particle Sliders for Inkling 2 Mini text generation"
 requires-python = ">=3.12"
 dependencies = [
@@ -16,6 +16,13 @@ dependencies = [
   "particle-sliders-core==0.14.4",
   "transformers @ git+https://github.com/huggingface/transformers.git@6173a2f679ff4ed393afc499aefc569da7e68bc1",
 ]
+
+[project.optional-dependencies]
+merge = ["particle-slider-merging>=0.2,<0.3"]
+
+[project.entry-points."particle_sliders.merge_backends"]
+inkling2_mini = "inkling2_sliders.merge:attention"
+inkling2_mini_bullet = "inkling2_sliders.merge:bullet"
 
 [project.scripts]
 inkling2-sliders = "inkling2_sliders.cli:main"
