@@ -75,8 +75,8 @@ inkling-vibe --snapshot ./model --prompt "Welcome a neighbor to the garden." --a
 ## Train and evaluate
 
 For a fresh run, install this checkout with `python -m pip install .` in a
-separate environment. It uses ParticleGAN 0.11.1 and Particle Sliders Core
-0.15.2 with the stock EMPF recipe and explicit continuous penalties. Download
+CUDA environment. It uses ParticleGAN 0.12.0 and Particle Sliders Core
+0.15.3 with the stock EMPF recipe and explicit continuous penalties. Download
 the pinned model as above, then run the
 [bullet-margin experiment](experiments/bullet-margin/run_search.py) from
 the repository root. It captures native teacher responses and retains
