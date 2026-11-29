@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 import torch
-from particle_sliders.inference import open_inference
+from .merge import open_inference
 
 from .bullet import INFERENCE
 
