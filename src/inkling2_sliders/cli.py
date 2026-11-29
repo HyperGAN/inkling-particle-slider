@@ -201,7 +201,7 @@ def run_arm(arm, config, runtime, rows, controls, steps, limit, label, absolute)
             status = "fail" if "fail" in verdicts else "unmeasured" if "unmeasured" in verdicts else "pass"
             quarter = {"updates": update, "cases": cases, "integrity": status,
                        "score": (mean(case["gain"] for case in cases)
-                                 if update == steps and all(case["gain"] is not None for case in cases) else None)}
+                                 if update == steps and status == "pass" else None)}
             result["quarters"].append(quarter)
             save(arm / f"quarter-{update:03d}.json", quarter)
             marker({"arm": label, "quarter": update, "integrity": status, "score": quarter["score"]})

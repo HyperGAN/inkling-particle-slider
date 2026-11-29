@@ -12,7 +12,7 @@ from particle_sliders.inference import read_inference
 from particle_sliders.lifecycle import SessionConfig, atomic_json, atomic_save, read_packet
 
 from inkling2_sliders.bullet import BACKEND, MarginRow, open_training, prepare_rows
-from inkling2_sliders.cli import hash_network, rate_options
+from inkling2_sliders.cli import capture, hash_network, rate_options
 from inkling2_sliders.measurement import intensity, integrity, qualify_integrity
 from inkling2_sliders.native import Runtime, file_sha
 
@@ -45,13 +45,34 @@ def freeze_panel(inputs):
     )
     return {
         "training": [dict(prompt=p, items=list(words)) for p, words in zip(original["training"], examples, strict=True)],
-        "positive_prefix": original["positive_prefix"],
+        "positive_prefix": original["positive_prefix"], "heldout": original["heldout"],
         "matched_cases": [dict(index=i, strength=s) for i, s in
                           ((0, 1.), (1, 1.), (2, 1.), (3, 1.), (0, .5), (1, .5))],
         "max_new_tokens": original["max_new_tokens"], "steps": STEPS, "batch": BATCH, "seed": SEED,
         "metric": "Equal-case mean distinct unnumbered bullet lines ON minus OFF, each intensity capped at 3/3",
         "initial_rate_neighborhood": "stock plus half and double each role independently",
     }
+
+
+def matched_controls(runtime, panel, path):
+    """Measure and qualify both control branches on the model used for this screen."""
+    qualified = qualify_integrity()
+    controls = []
+    for prompt in panel["heldout"]:
+        off = capture(runtime, prompt, panel["max_new_tokens"])
+        positive = capture(runtime, panel["positive_prefix"] + prompt, panel["max_new_tokens"])
+        if off["integrity"] != "pass" or positive["integrity"] != "pass":
+            raise ValueError("current native bullet controls failed integrity qualification")
+        if positive["intensity"] <= off["intensity"]:
+            raise ValueError("explicit bullet control must improve over its matched OFF")
+        controls.append({"prompt": prompt, "off": off, "explicit_positive": positive})
+    evidence = {"model": runtime.identity, "integrity_fixtures": qualified, "matched": controls}
+    if path.exists():
+        if read(path) != evidence:
+            raise ValueError("current native bullet controls differ from the frozen run")
+    else:
+        atomic_json(path, evidence)
+    return controls
 
 
 def run_arm(runtime, rows, coeff, run, panel, control, label, absolute, options):
@@ -81,7 +102,8 @@ def run_arm(runtime, rows, coeff, run, panel, control, label, absolute, options)
         session = open_training(cfg, resume=latest, resident=runtime, prepared=rows)
         try:
             if start == 0:
-                assert torch.equal(session.game.backend.sample(rows[0]), rows[0].neutral)
+                if not torch.equal(session.game.backend.sample(rows[0]), rows[0].neutral):
+                    raise ValueError("fresh bullet adapter changed the frozen native response")
                 if latest is None:
                     session.checkpoint(arm / "FULL000.pt")
                 if not initial.exists():
@@ -97,7 +119,8 @@ def run_arm(runtime, rows, coeff, run, panel, control, label, absolute, options)
                 raw_path = arm / f"RAW{step:03d}.pt"
                 raw = read_inference(raw_path) if raw_path.exists() else session.export_inference(raw_path)
                 native = session.game.backend
-                assert hash_network(raw["network"]) == hash_network(native.network.state_dict())
+                if hash_network(raw["network"]) != hash_network(native.network.state_dict()):
+                    raise ValueError("RAW export differs from the active bullet network")
                 cases = panel["matched_cases"] if step == STEPS else panel["matched_cases"][:1]
                 results = []
                 for index, position in enumerate(cases):
@@ -130,7 +153,8 @@ def run_arm(runtime, rows, coeff, run, panel, control, label, absolute, options)
                 if step == STEPS // 2:
                     session.close()
                     session = open_training(cfg, resume=full, resident=runtime, prepared=rows)
-                    assert session.checkpoint()["sha256"] == read_packet(full)["sha256"]
+                    if session.checkpoint()["sha256"] != read_packet(full)["sha256"]:
+                        raise ValueError("restored bullet FULL checkpoint differs")
                     atomic_json(arm / "full-replay.json", {"updates": step, "sha256": read_packet(full)["sha256"]})
         finally:
             session.close()
@@ -159,9 +183,8 @@ def main():
     torch.cuda.set_per_process_memory_fraction(24 * 2**30 / torch.cuda.get_device_properties(0).total_memory, 0)
     runtime = Runtime(model_dir, dev, "resident")
     print("Resident pinned Inkling text model loaded", flush=True)
-    controls = read(baseline / "baseline-controls.json")["matched"]
-    assert all(r["off"]["integrity"] == r["explicit_positive"]["integrity"] == "pass" for r in controls)
-    assert len(qualify_integrity()) == 9
+    controls_path = run / "controls.json"
+    controls = matched_controls(runtime, panel, controls_path)
     targets = run / "targets.pt"
     if not targets.exists():
         rows = prepare_rows(runtime, panel)
@@ -176,8 +199,8 @@ def main():
     plan = {
         "model": runtime.identity, "panel_sha256": file_sha(run / "panel.json"),
         "script_sha256": file_sha(__file__), "targets_sha256": file_sha(targets),
-        "response_scale": coeff, "controls_source": str(baseline / "baseline-controls.json"),
-        "controls_sha256": file_sha(baseline / "baseline-controls.json"),
+        "response_scale": coeff, "controls_source": str(controls_path),
+        "controls_sha256": file_sha(controls_path),
         "positive_first_token_margins": [row.target.item() for row in first],
         "neutral_first_token_margins": [row.neutral.item() for row in first],
         "edits": len(edits), "preservation_rows": len(rows) - len(edits),
@@ -193,7 +216,8 @@ def main():
         result = (read(settlement) if settlement.exists()
                   else run_arm(runtime, rows, coeff, run, panel, controls, label, absolute, options))
         results.append(result)
-    assert len({a["initial"] for a in results}) == 1
+    if len({a["initial"] for a in results}) != 1:
+        raise ValueError("rate candidates did not share a matched adapter initialization")
     scored = [(a["arm"], Fraction(a["quarters"][-1]["score"])) for a in results if a["status"] == "complete"]
     top = max((score for _, score in scored), default=None)
     winners = [name for name, score in scored if score == top]
