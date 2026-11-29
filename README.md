@@ -96,3 +96,32 @@ through `inkling2-sliders`. Its eight-update rates all scored zero formatting
 gain. [Diagnosis](docs/RESULTS.md#why-the-first-slider-missed)
 
 [MIT license](LICENSE)
+
+### Merge native Inkling adapters
+
+Install the shared merge package and this product in the native environment.
+
+```sh
+pip install 'particle-slider-merging @ git+https://github.com/HyperGAN/particle-sliders.git@84c285b38c56d153fb76cd643bb47346579ae29b#subdirectory=packages/particle-slider-merging'
+pip install -e '.[merge]'
+```
+
+The attention slider uses
+`inkling2_mini`; the Markdown bullet slider uses `inkling2_mini_bullet`.
+The trained text-vibe format above uses `inkling-2-mini`.
+
+```sh
+particle-slider merge --model inkling2_mini_bullet --slider first/RAW064.pt 1 --slider second/RAW064.pt -0.5 --out bullets.safetensors
+inkling2-bullet-render --model-dir ./model --raw bullets.safetensors --prompt "Name three colors." --strength 1
+```
+
+The single file embeds the independently routed native RAW checkpoints. Each
+source retains its signed scale in the native projection. The
+ordinary output control scales the complete blend. Source checkpoints must
+belong to the same native model, projection geometry and runtime cohort.
+
+For original v0.2.0 checkpoints, install the merge-capable
+[v0.2.0 runtime](https://github.com/HyperGAN/inkling-particle-slider/tree/b82591df9ac20d10fe0e84a4b5a0f3eb8e28ab64)
+with the core wheel from that release. Its native factory matches the source
+fingerprint embedded in the trained files. In that environment the standalone
+command is `particle-slider-merge` and accepts the same arguments.
