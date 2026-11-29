@@ -82,8 +82,8 @@ the pinned model as above, then run the
 the repository root. It captures native teacher responses and retains
 matched outputs, RAW exports, and resumable FULL checkpoints. The screen
 records fresh OFF and explicit-positive replies on its four held-out prompts in
-`controls.json`. Resuming replays those controls on the loaded model before
-continuing the fit.
+`controls.json`. Resuming validates the saved replies against their runtime and prompt
+identities and generates any missing controls before continuing the fit.
 
 ```bash
 python experiments/bullet-margin/run_search.py ./model ./run-bullet-margin

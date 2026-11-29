@@ -3,6 +3,8 @@ import argparse
 from dataclasses import asdict
 from fractions import Fraction
 import json
+from importlib.metadata import version
+from inspect import getfile
 from pathlib import Path
 from statistics import median
 
@@ -57,16 +59,42 @@ def freeze_panel(inputs):
 def matched_controls(runtime, panel, path):
     """Measure and qualify both control branches on the model used for this screen."""
     qualified = qualify_integrity()
+    binding = {
+        "model": runtime.identity, "device": str(runtime.device),
+        "hardware": torch.cuda.get_device_name(runtime.device) if runtime.device.type == "cuda" else "cpu",
+        "torch": str(torch.__version__), "cuda": torch.version.cuda, "transformers": version("transformers"),
+        "heldout": panel["heldout"], "positive_prefix": panel["positive_prefix"],
+        "max_new_tokens": panel["max_new_tokens"], "runner_sha256": file_sha(__file__),
+        "capture_sha256": file_sha(getfile(capture)), "readout_sha256": file_sha(getfile(integrity)),
+    }
+    plan_path = path.with_name("control-plan.json")
+    if plan_path.exists():
+        if read(plan_path) != binding:
+            raise ValueError("native bullet control plan differs from the frozen run")
+    else:
+        atomic_json(plan_path, binding)
+    plan_sha = file_sha(plan_path)
     controls = []
-    for prompt in panel["heldout"]:
-        off = capture(runtime, prompt, panel["max_new_tokens"])
-        positive = capture(runtime, panel["positive_prefix"] + prompt, panel["max_new_tokens"])
-        if off["integrity"] != "pass" or positive["integrity"] != "pass":
-            raise ValueError("current native bullet controls failed integrity qualification")
-        if positive["intensity"] <= off["intensity"]:
+    for index, prompt in enumerate(panel["heldout"]):
+        row = {"prompt": prompt}
+        for branch, text in (("off", prompt), ("explicit_positive", panel["positive_prefix"] + prompt)):
+            record = path.with_name(f"control-{index}-{branch}.json")
+            if not record.exists():
+                output = capture(runtime, text, panel["max_new_tokens"])
+                atomic_json(record, {"plan_sha256": plan_sha, "prompt": text, "output": output})
+            saved = read(record)
+            if saved["plan_sha256"] != plan_sha or saved["prompt"] != text:
+                raise ValueError("saved bullet control differs from its declared runtime or prompt")
+            output = saved["output"]
+            if integrity(output) != "pass" or output["integrity"] != "pass":
+                raise ValueError("current native bullet controls failed integrity qualification")
+            if output["intensity"] != intensity(output["text"]):
+                raise ValueError("native bullet control intensity differs from its saved reply")
+            row[branch] = output
+        if row["explicit_positive"]["intensity"] <= row["off"]["intensity"]:
             raise ValueError("explicit bullet control must improve over its matched OFF")
-        controls.append({"prompt": prompt, "off": off, "explicit_positive": positive})
-    evidence = {"model": runtime.identity, "integrity_fixtures": qualified, "matched": controls}
+        controls.append(row)
+    evidence = {"plan_sha256": plan_sha, "integrity_fixtures": qualified, "matched": controls}
     if path.exists():
         if read(path) != evidence:
             raise ValueError("current native bullet controls differ from the frozen run")
