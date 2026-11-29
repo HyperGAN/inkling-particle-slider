@@ -1,7 +1,7 @@
 """Inkling's packed three-pass model binding for the shared text vibe workflow."""
 
 import torch
-from lumen_studio.particles import Branch
+from particle_sliders.routed_mixer import Branch
 from particle_sliders_vibe.text_model import TextModel
 from torch import nn
 
@@ -37,13 +37,23 @@ class InklingVibeModel(TextModel):
         content = f"{cue}\n\n{prompt}" if cue else prompt
         return self.runtime.tensor(self.runtime.encode(content))
 
+    def prepare_training_prefixes(self, rows):
+        # EMPF revisits only the neutral conditions, up to three prefixes for
+        # each of the 24 teaching contexts. Drop one-use positive activations.
+        keys = {tuple(row.row.neutral[0].tolist()) for row in rows}
+        self.prefix_capacity = min(72, max(1, len(keys)))
+        cache = self.runtime.prefix_cache
+        for key in list(cache):
+            if key not in keys:
+                del cache[key]
+
     def response(self, ids):
         # Only the last block has trainable hooks. Earlier fixed-loop states can
         # be reused for both conditions without caching an adapted activation.
         key = tuple(ids[0].tolist())
         cache = self.runtime.prefix_cache
         if key not in cache:
-            if len(cache) >= 24:
+            if len(cache) >= getattr(self, "prefix_capacity", 24):
                 del cache[next(iter(cache))]
             if torch.is_grad_enabled():
                 # HF checkpointing requests embedding gradients during fitting.
