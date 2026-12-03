@@ -65,6 +65,10 @@ inkling-vibe --snapshot ./model --vibe "short rhyming couplets" --out ./runs/cou
 
 Supply `NANOGPT_API_KEY` to the training process. Before Inkling loads, a NanoGPT language model writes 24 neutral user requests, three distinct style instructions per request, and a stronger version of each for fitting. The writer defaults to `google/gemini-flash-latest` and can be selected with `INKLING_PROMPT_MODEL`. The private `prompt-rewrites/` directory records the writer, instructions, exact texts, and completed batches. Rerun the command with the same output directory to finish an interrupted prompt setup. Jev evaluates plain and styled replies against the original phrase. The winning treatment supplies its stronger cue for the training targets. The shared trainer freezes same-token response targets and fits RAW routed adapters to the final attention block. It checks reply integrity during training. After 448 optimizer updates on a 1,024-step schedule, it tunes constant strength on the final RAW. The selected strength must improve intact held-out replies and the reloaded export must replay the saved tokens. Use a new output directory for each fresh fit.
 
+Once the run has saved a native teacher search, use `--teacher-source PRIOR_RUN`
+with the same phrase and a new output directory to continue it. Use
+`--frozen-source PRIOR_RUN` to fit a new adapter from completed frozen targets.
+
 Inspect `result.json` for the held-out gain of the style you trained. Generate a matched comparison with the exported `slider.safetensors`:
 
 ```sh

@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "inkling-particle-vibe"
-version = "0.2.0"
+version = "0.2.1"
 description = "Phrase-trained Inkling 2 Mini text adapters using the shared Anima-style vibe workflow"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
-  "particle-sliders-vibe[text-engine] @ git+https://github.com/HyperGAN/particle-sliders.git@5e52fd8ebd018e362e22f1b12b5284d1afa35fac#subdirectory=packages/particle-sliders-vibe",
+  "particle-sliders-vibe[text-engine] @ git+https://github.com/HyperGAN/particle-sliders.git@d5699f1fbb9522f5acedb055b5d6a07d24fd4b05#subdirectory=packages/particle-sliders-vibe",
   "transformers @ git+https://github.com/huggingface/transformers.git@6173a2f679ff4ed393afc499aefc569da7e68bc1",
   "triton==3.7.1",
 ]
