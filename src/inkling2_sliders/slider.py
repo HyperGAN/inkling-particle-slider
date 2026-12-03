@@ -1,4 +1,4 @@
-"""Product binding for shared EMPF training, strict FULL resume and RAW inference."""
+"""Product binding for stock ParticleGAN, strict FULL resume and RAW inference."""
 from contextlib import contextmanager
 from hashlib import sha256
 from importlib.metadata import version
@@ -8,6 +8,7 @@ from pathlib import Path
 
 import torch
 from torch import nn
+from particlegan import DEFAULT_RECIPE
 from particlegan.init import R2Normal
 from particle_sliders.adapter_activation import push_activation, restore_activation
 from particle_sliders.adapter_attachment import atomic_attachment
@@ -158,8 +159,8 @@ def _validate(options):
     if set(options) != expected:
         raise ValueError("Inkling training requires exact model, device, data, budget, rates and EMA fields")
     require_no_weight_ema(options["ema_decay"])
-    if version("particle-sliders-core") != "0.15.3":
-        raise ValueError("install the reviewed Particle Sliders core 0.15.3")
+    if version("particle-sliders-core") != "0.16.0":
+        raise ValueError("install the reviewed Particle Sliders core 0.16.0")
     device = torch.device(options["device"])
     if device.type != "cuda" or device.index is None:
         raise ValueError("production training requires explicit CUDA placement")
@@ -169,7 +170,7 @@ def _validate(options):
     if set(rates) != {"lr", "d_lr_mult", "prior_lr_mult"} or any(
         type(rate) not in (int, float) or not isfinite(rate) or rate <= 0 for rate in rates.values()
     ):
-        raise ValueError("all three exact EMPF rate options must be finite positive numbers")
+        raise ValueError("all three exact ParticleGAN rate options must be finite positive numbers")
     if file_sha(options["training_file"]) != options["training_sha256"]:
         raise ValueError("training prompt file differs from the frozen cohort")
 
@@ -211,7 +212,7 @@ def _prepare(options, *, cohort, receipt, resident, prepared):
             )
             game = ConditionalParticleGAN(
                 native, rows, critic, conditions=conditions, particles=native.particles,
-                preset="empf", optimizer_dense_profile="recipe",
+                preset=DEFAULT_RECIPE, optimizer_dense_profile="recipe",
                 response_domain="continuous_vector", penalty_input_domain="continuous",
                 total_steps=options["steps"], seed=options["seed"], batch_size=options["batch"],
                 recipe_overrides=options["rates"],

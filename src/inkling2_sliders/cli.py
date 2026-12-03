@@ -9,7 +9,7 @@ from pathlib import Path
 from statistics import mean
 
 import torch
-from particlegan import get_recipe
+from particlegan import DEFAULT_RECIPE, get_recipe
 from particle_sliders.audio import AudioRow, PreparedAudioResponse
 from particle_sliders.inference import read_inference
 from .merge import open_inference
@@ -64,7 +64,7 @@ def run_search(model_dir, device, out, *, storage, resume=False):
         save(training_file, training)
     elif load_json(training_file) != training:
         raise ValueError("previous training cases differ")
-    recipe = get_recipe("empf")
+    recipe = get_recipe(DEFAULT_RECIPE)
     rates = list(rate_options(recipe))
     plan = {
         "panel": panel, "panel_sha256": file_sha(PANEL),
@@ -122,7 +122,7 @@ def run_search(model_dir, device, out, *, storage, resume=False):
         settlement = arm / "settlement.json"
         if not settlement.exists():
             config = SessionConfig(
-                BACKEND, f"three-bullets-empf8-{label}", model_dir=str(runtime.path), device=device,
+                BACKEND, f"three-bullets-{DEFAULT_RECIPE}-{label}", model_dir=str(runtime.path), device=device,
                 training_file=str(training_file.resolve()), training_sha256=file_sha(training_file),
                 steps=steps, seed=seed, batch=2, rates=options, ema_decay=None, storage=storage,
             )

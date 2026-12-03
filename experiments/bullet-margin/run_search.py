@@ -9,7 +9,7 @@ from pathlib import Path
 from statistics import median
 
 import torch
-from particlegan import get_recipe
+from particlegan import DEFAULT_RECIPE, get_recipe
 from particle_sliders.inference import read_inference
 from particle_sliders.lifecycle import SessionConfig, atomic_json, atomic_save, read_packet
 
@@ -223,7 +223,8 @@ def main():
     if len(first) != 8 or sum(row.target.item() > 0 for row in first) < 6:
         raise ValueError("explicit prompt did not qualify the first-bullet teacher margin")
     coeff = max(1., median(abs((row.target - row.neutral).item()) for row in edits))
-    rates = list(rate_options(get_recipe("empf")))
+    recipe = get_recipe(DEFAULT_RECIPE)
+    rates = list(rate_options(recipe))
     plan = {
         "model": runtime.identity, "panel_sha256": file_sha(run / "panel.json"),
         "script_sha256": file_sha(__file__), "targets_sha256": file_sha(targets),
@@ -232,7 +233,7 @@ def main():
         "positive_first_token_margins": [row.target.item() for row in first],
         "neutral_first_token_margins": [row.neutral.item() for row in first],
         "edits": len(edits), "preservation_rows": len(rows) - len(edits),
-        "rate_options": rates, "stock_recipe": asdict(get_recipe("empf")),
+        "rate_options": rates, "stock_recipe": asdict(recipe),
     }
     if (run / "plan.json").exists() and json.loads(json.dumps(plan)) != read(run / "plan.json"):
         raise ValueError("frozen plan differs")

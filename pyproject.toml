@@ -4,16 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "inkling2-mini-particle-sliders"
-version = "0.2.2"
+version = "0.2.3"
 description = "Raw routed Particle Sliders for Inkling 2 Mini text generation"
 requires-python = ">=3.12"
 dependencies = [
   "torch==2.13.0",
   "triton==3.7.1",
   "safetensors==0.8.0",
-  "accelerate==1.14.0",
-  "particlegan==0.12.0",
-  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@f9418834c71c65f85ccddfd9ba501d3741882cbb#subdirectory=packages/particle-sliders-core",
+  "accelerate==1.16.0",
+  "particlegan==0.16.0",
+  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@317e0c1c1a234db5d440ab3fad97f50b62e0a04b#subdirectory=packages/particle-sliders-core",
   "transformers @ git+https://github.com/huggingface/transformers.git@6173a2f679ff4ed393afc499aefc569da7e68bc1",
 ]
 

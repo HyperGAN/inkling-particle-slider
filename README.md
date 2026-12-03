@@ -55,7 +55,7 @@ the generated text, token IDs, and stopping status.
 
 ## Train a slider from a phrase
 
-The separate `vibe` package runs the shared text version of Anima’s `--vibe` workflow on Inkling’s frozen three-pass CUDA model. Start in a separate Python 3.12 environment, install a CUDA build of Torch 2.13, and install the product from this checkout.
+The separate `vibe` package runs the shared text `--vibe` workflow on Inkling’s frozen three-pass CUDA model and trains with stock Unified v17 from ParticleGAN 0.16.0. Start in a separate Python 3.12 environment, install a CUDA build of Torch 2.13, and install the product from this checkout.
 
 ```sh
 python -m pip install ./vibe
@@ -82,8 +82,8 @@ inkling-vibe --snapshot ./model --prompt "Welcome a neighbor to the garden." --a
 ## Train and evaluate
 
 For a fresh run, install this checkout with `python -m pip install .` in a
-CUDA environment. It uses ParticleGAN 0.12.0 and Particle Sliders Core
-0.15.3 with the stock EMPF recipe and explicit continuous penalties. Download
+CUDA environment. It uses ParticleGAN 0.16.0 and Particle Sliders Core
+0.16.0 with stock Unified v17 and explicit continuous penalties. Download
 the pinned model as above, then run the
 [bullet-margin experiment](experiments/bullet-margin/run_search.py) from
 the repository root. It captures native teacher responses and retains
@@ -97,8 +97,8 @@ python experiments/bullet-margin/run_search.py ./model ./run-bullet-margin
 ```
 
 Pass `--resume` with the original paths and original software environment
-to resume the same run. FULL checkpoints from v0.2.0 require its release
-environment. The original prompt-end hidden-state experiment remains available
+to resume the same run. FULL checkpoints require the exact core and
+ParticleGAN versions recorded for their fit. The original prompt-end hidden-state experiment remains available
 through `inkling2-sliders`. Its eight-update rates all scored zero formatting
 gain. [Diagnosis](docs/RESULTS.md#why-the-first-slider-missed)
 

@@ -2,8 +2,14 @@
 
 import torch
 from particle_sliders.routed_mixer import Branch
-from particle_sliders_vibe.text_model import TextModel
+from particle_sliders_vibe.text_model import LEGACY_PG_VERSION, TextModel
 from torch import nn
+
+
+# Root release 061608356b113242721cc1d81bd82a06dc1a52e8 included the
+# standalone trainer in its native fingerprint. That trainer changed, while
+# the packed model and text Vibe attachment kept their inference geometry.
+LEGACY_IMPLEMENTATION = "a27a4e1d84430ad474e300f3fc1b835920ec69b7fa3e99ad13012bf21a471a50"
 
 
 def main(argv=None):
@@ -38,7 +44,7 @@ class InklingVibeModel(TextModel):
         return self.runtime.tensor(self.runtime.encode(content))
 
     def prepare_training_prefixes(self, rows):
-        # EMPF revisits only the neutral conditions, up to three prefixes for
+        # Training revisits only the neutral conditions, up to three prefixes for
         # each of the 24 teaching contexts. Drop one-use positive activations.
         keys = {tuple(row.row.neutral[0].tolist()) for row in rows}
         self.prefix_capacity = min(72, max(1, len(keys)))
@@ -66,6 +72,13 @@ class InklingVibeModel(TextModel):
         adapter = InklingAttentionAdapter(self.tower).to(self.device)
         self.mixer.add(key, adapter)
         return adapter
+
+    def accepts_raw_identity(self, meta):
+        if super().accepts_raw_identity(meta):
+            return True
+        archived_native = dict(self.identity["native"], implementation_sha256=LEGACY_IMPLEMENTATION)
+        return (meta.get("particlegan") == LEGACY_PG_VERSION
+                and meta.get("identity") == dict(self.identity, native=archived_native))
 
     def reply(self, prompt, **kwargs):
         result = super().reply(prompt, **kwargs)
