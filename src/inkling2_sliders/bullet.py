@@ -7,6 +7,7 @@ from pathlib import Path
 
 import torch
 from torch import nn
+from particlegan import DEFAULT_RECIPE
 from particle_sliders.adapter_activation import push_activation, restore_activation
 from particle_sliders.audio import AudioResponseCritic
 from particle_sliders.backends import AdapterParameters
@@ -218,7 +219,7 @@ def _prepare(options, *, cohort, receipt, resident, prepared):
             )
             game = ConditionalParticleGAN(
                 native, rows, critic, conditions=conditions, particles=native.particles,
-                preset="empf", optimizer_dense_profile="recipe",
+                preset=DEFAULT_RECIPE, optimizer_dense_profile="recipe",
                 response_domain="continuous_vector", penalty_input_domain="continuous",
                 response_scale=options["response_scale"], batch_size=options["batch"],
                 seed=options["seed"], total_steps=options["steps"], recipe_overrides=options["rates"],
