@@ -68,6 +68,9 @@ Supply `NANOGPT_API_KEY` to the training process. Before Inkling loads, a NanoGP
 Once the run has saved a native teacher search, use `--teacher-source PRIOR_RUN`
 with the same phrase and a new output directory to continue it. Use
 `--frozen-source PRIOR_RUN` to fit a new adapter from completed frozen targets.
+Once `fit-complete.json` exists, use `--resume-fit` with the original `--out`
+or `--fit-source PRIOR_RUN` with a new `--out` to finish qualification and
+publication from the saved RAW.
 
 Inspect `result.json` for the held-out gain of the style you trained. Generate a matched comparison with the exported `slider.safetensors`:
 
