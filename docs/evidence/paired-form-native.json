@@ -12,6 +12,9 @@
         "d": 0.009,
         "particle": 0.03
       },
+      "seed": 1,
+      "schedule_horizon": 1024,
+      "batch": 2,
       "response_shape": [
         1,
         2304
@@ -49,6 +52,90 @@
         "sha256": "89259538d1100cb541ae4a7bc8a44da20149055fe97af3423685ad99bda80c38",
         "on_off_l2": 187.5546417236328
       }
+    },
+    "original": {
+      "model": "thinkingmachines/Inkling-2-Mini",
+      "revision": "6e7c8248f75265bdd4fbab5273304243b5d8c2cb",
+      "model_sha256": "65e60f51aa1284d4fb022584908c315270334d991828bb774af60584523539d1",
+      "operator": "particle_sliders_vibe.text_model.fit",
+      "steps": 1,
+      "rates": {
+        "g": 0.00075,
+        "d": 0.009,
+        "particle": 0.03
+      },
+      "seed": 1,
+      "schedule_horizon": 1024,
+      "batch": 2,
+      "response_shape": [
+        1,
+        2304
+      ],
+      "target_count": 96,
+      "peak_allocated_gib": 8.15267276763916,
+      "peak_reserved_gib": 8.296875,
+      "raw_sha256": "3b59146110d49f98775bf73074402bf7cfff63ce646aec762f3ca5c8a684bdfc",
+      "on_off_l2": 9.53746509552002,
+      "independent_on_bitwise_equal": true,
+      "independently_reloaded_off_bitwise_equal": true,
+      "seconds": 258.41243387013674,
+      "metrics": [
+        {
+          "step": 0,
+          "teacher_hidden_mse": 27.401689529418945,
+          "teacher_logit_mse": 30.80307388305664,
+          "kl_to_teacher": 18.88707733154297,
+          "teacher_top1_pct": 0.0
+        },
+        {
+          "step": 1,
+          "teacher_hidden_mse": 27.399532318115234,
+          "teacher_logit_mse": 30.692655563354492,
+          "kl_to_teacher": 18.793476104736328,
+          "teacher_top1_pct": 0.0,
+          "g_loss": 11.569154739379883,
+          "d_loss": 0.650346577167511,
+          "seconds": 73.31555741094053
+        }
+      ],
+      "old_raw_replay": {
+        "target_count": 4,
+        "protocol": "last-block-attention-v1",
+        "sha256": "b1f9b7b026b8539a5d72008da994f09985b8d0b59c7da21f19d4b11b4fa6c013",
+        "on_off_l2": 138.0345916748047,
+        "saved_confirmation_prefixes": [
+          {
+            "branch": "off",
+            "expected": [
+              126311,
+              149882,
+              149876,
+              186077
+            ],
+            "actual": [
+              126311,
+              149882,
+              149876,
+              186077
+            ]
+          },
+          {
+            "branch": "on",
+            "expected": [
+              126311,
+              149882,
+              149876,
+              186077
+            ],
+            "actual": [
+              126311,
+              149882,
+              149876,
+              186077
+            ]
+          }
+        ]
+      }
     }
   },
   "profile": {
@@ -82,5 +169,17 @@
   "shared_vibe_commit": "5caa286f56930b87bf1c0388332eef9606ddfa19",
   "product_commit": "7977d3e55d10e06480d35ae7c8fd0475f7c9b7d7",
   "hardware": "NVIDIA RTX A6000, single GPU",
-  "teaching": "Two real prompt/cue pairs. Each row was one final-token hidden state, batch size two."
+  "teaching": "Two real prompt/cue pairs. Each row was one final-token hidden state, batch size two.",
+  "probe_contexts": [
+    {
+      "prompt": "Describe a star.",
+      "cue": "Answer in pirate slang.",
+      "continuation_tokens": []
+    },
+    {
+      "prompt": "Describe a comet.",
+      "cue": "Answer in pirate slang.",
+      "continuation_tokens": []
+    }
+  ]
 }

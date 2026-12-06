@@ -56,8 +56,13 @@ target, adapter attachment point, and update budget together.
 [Held-out opening-token diagnostic](evidence/initial-heldout-logits.json) ·
 [Training-prompt diagnostic](evidence/initial-training-logits.json)
 
-## Paired-form default on Inkling 2 Mini Unbound v3
+## Paired-form default on both Inkling 2 Mini snapshots
 
-On December 6, 2026, the Studio text fitter completed a stock ParticleGAN 0.16.2 update on the released Unbound v3 weights. Two prompt/cue pairs supplied one 2,304-channel final-token response each. The cycle28 adapter covered all 96 attention projections. Training used one RTX A6000, with 8.15 GiB peak allocated by Torch.
+On December 6, 2026, the Studio text fitter completed one stock ParticleGAN 0.16.2 update on each frozen model. The same two prompt/cue pairs supplied one 2,304-channel final-token hidden state each. The rank-16 cycle28 adapter covered all 96 attention projections. Both runs used seed 1, batch two, a 1,024-update schedule and one RTX A6000.
 
-A fresh model load reproduced the trained RAW's observed hidden state bit for bit at strength one and the original frozen response at strength zero. The L2 distance between those responses was 10.02. The same reloaded model also applied an archived 48-projection Q/O adapter. The native update took 264.9 seconds. These measurements cover the training and replay paths. Measuring slider effect on unseen replies requires a held-out comparison. [Checkpoint and metrics](evidence/paired-form-native.json)
+| Frozen model | Update time | Peak Torch allocation | Trained ON–OFF hidden-state L2 | Archived adapter replayed |
+| --- | ---: | ---: | ---: | --- |
+| Inkling 2 Mini | 73.3 s | 8.15 GiB | 9.54 | Last-block Q/K/V/O, 4 projections |
+| Inkling 2 Mini Unbound v3 | 264.9 s | 8.15 GiB | 10.02 | All-layer Q/O, 48 projections |
+
+For both models, a fresh load reproduced the trained RAW's observed hidden state bit for bit at strength one and the original frozen response at strength zero. The official model also reproduced the first four saved confirmation tokens for the archived adapter at its calibrated strength and at zero. The measured runs establish native training and replay. Comparing effect quality requires a held-out evaluation. [Checkpoint hashes, settings and metrics](evidence/paired-form-native.json)
