@@ -55,7 +55,7 @@ the generated text, token IDs, and stopping status.
 
 ## Train a slider from a phrase
 
-The separate `vibe` package runs the shared text `--vibe` workflow on Inkling’s frozen three-pass CUDA model and trains with stock Unified v17 from ParticleGAN 0.16.0. Start in a separate Python 3.12 environment, install a CUDA build of Torch 2.13, and install the product from this checkout.
+The separate `vibe` package runs the shared text `--vibe` workflow on Inkling’s frozen three-pass CUDA model and trains with stock Unified v17 from ParticleGAN 0.16.2. Start in a separate Python 3.12 environment, install a CUDA build of Torch 2.13, and install the product from this checkout.
 
 ```sh
 python -m pip install ./vibe
@@ -63,7 +63,7 @@ export CUDA_VISIBLE_DEVICES=0
 inkling-vibe --snapshot ./model --vibe "short rhyming couplets" --out ./runs/couplets
 ```
 
-Supply `NANOGPT_API_KEY` to the training process. Before Inkling loads, a NanoGPT language model writes 24 neutral user requests, three distinct style instructions per request, and a stronger version of each for fitting. The writer defaults to `google/gemini-flash-latest` and can be selected with `INKLING_PROMPT_MODEL`. The private `prompt-rewrites/` directory records the writer, instructions, exact texts, and completed batches. Rerun the command with the same output directory to finish an interrupted prompt setup. Jev evaluates plain and styled replies against the original phrase. The winning treatment supplies its stronger cue for the training targets. The shared trainer freezes same-token response targets and fits RAW routed adapters to the final attention block. It checks reply integrity during training. After 448 optimizer updates on a 1,024-step schedule, it tunes constant strength on the final RAW. The selected strength must improve intact held-out replies and the reloaded export must replay the saved tokens. Use a new output directory for each fresh fit.
+Supply `NANOGPT_API_KEY` to the training process. Before Inkling loads, a NanoGPT language model writes 24 neutral user requests, three distinct style instructions per request, and a stronger version of each for fitting. The writer defaults to `google/gemini-flash-latest` and can be selected with `INKLING_PROMPT_MODEL`. The private `prompt-rewrites/` directory records the writer, instructions, exact texts, and completed batches. Rerun the command with the same output directory to finish an interrupted prompt setup. Jev evaluates plain and styled replies against the original phrase. The winning treatment supplies its stronger cue for the training targets. The shared trainer freezes the final-token hidden state at matched continuation lengths of 0, 4 and 12 tokens (capped by the sampled text). Fresh fits attach rank-16, alpha-8 cycle28 branches to Q, K, V and O in all 24 physical layers. All branches share one 256 × 4 bank. A shared width-128 spectrally normalized MLP scores each candidate/neutral pair against the corresponding teacher/neutral pair with sigma 0.15. Each history contributes one 2,304-channel response. Studio supports both the hash-pinned official weights and Unbound v3. Historical last-block and all-layer Q/O RAW files retain their original placement. It checks reply integrity during training. After 448 optimizer updates on a 1,024-step schedule, it tunes constant strength on the final RAW. The selected strength must improve intact held-out replies and the reloaded export must replay the saved tokens. Use a new output directory for each fresh fit.
 
 Once the run has saved a native teacher search, use `--teacher-source PRIOR_RUN`
 with the same phrase and a new output directory to continue it. Use
@@ -99,8 +99,7 @@ python experiments/bullet-margin/run_search.py ./model ./run-bullet-margin
 Pass `--resume` with the original paths and original software environment
 to resume the same run. FULL checkpoints require the exact core and
 ParticleGAN versions recorded for their fit. The original prompt-end hidden-state experiment remains available
-through `inkling2-sliders`. Its eight-update rates all scored zero formatting
-gain. [Diagnosis](docs/RESULTS.md#why-the-first-slider-missed)
+through `inkling2-sliders`. Fresh attention panels use the paired-form `inkling2_mini_v2` backend. Existing panel FULLs retain their recorded backend and require the original software environment. The historical eight-update rates all scored zero formatting gain. [Diagnosis](docs/RESULTS.md#why-the-first-slider-missed)
 
 [MIT license](LICENSE)
 

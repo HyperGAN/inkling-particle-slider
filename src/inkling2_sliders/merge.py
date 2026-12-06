@@ -12,6 +12,10 @@ def attention(request):
     return _provider("inkling2_mini")(request)
 
 
+def paired(request):
+    return _provider("inkling2_mini_v2")(request)
+
+
 def bullet(request):
     return _provider("inkling2_mini_bullet")(request)
 
@@ -21,6 +25,7 @@ def _open_union(name, path, **kwargs):
     return _provider(name).open_inference(path, **kwargs)
 
 attention.open_inference = partial(_open_union, "inkling2_mini")
+paired.open_inference = partial(_open_union, "inkling2_mini_v2")
 bullet.open_inference = partial(_open_union, "inkling2_mini_bullet")
 
 

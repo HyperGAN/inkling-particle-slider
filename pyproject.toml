@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "inkling2-mini-particle-sliders"
-version = "0.2.3"
+version = "0.3.0"
 description = "Raw routed Particle Sliders for Inkling 2 Mini text generation"
 requires-python = ">=3.12"
 dependencies = [
@@ -12,8 +12,8 @@ dependencies = [
   "triton==3.7.1",
   "safetensors==0.8.0",
   "accelerate==1.16.0",
-  "particlegan==0.16.0",
-  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@317e0c1c1a234db5d440ab3fad97f50b62e0a04b#subdirectory=packages/particle-sliders-core",
+  "particlegan>=0.16.0,<=0.16.2",
+  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@3a7f9c4883c69e6126cc5a023d81ca3f5ffdb2b0#subdirectory=packages/particle-sliders-core",
   "transformers @ git+https://github.com/huggingface/transformers.git@6173a2f679ff4ed393afc499aefc569da7e68bc1",
 ]
 
@@ -21,6 +21,7 @@ dependencies = [
 merge = ["particle-slider-merging>=0.2,<0.3"]
 
 [project.entry-points."particle_sliders.merge_backends"]
+inkling2_mini_v2 = "inkling2_sliders.merge:paired"
 inkling2_mini = "inkling2_sliders.merge:attention"
 inkling2_mini_bullet = "inkling2_sliders.merge:bullet"
 
@@ -29,10 +30,12 @@ inkling2-sliders = "inkling2_sliders.cli:main"
 inkling2-bullet-render = "inkling2_sliders.bullet_cli:main"
 
 [project.entry-points."particle_sliders.response_backends"]
+inkling2_mini_v2 = "inkling2_sliders.paired:TRAINING"
 inkling2_mini = "inkling2_sliders.slider:TRAINING"
 inkling2_mini_bullet = "inkling2_sliders.bullet:TRAINING"
 
 [project.entry-points."particle_sliders.inference_backends"]
+inkling2_mini_v2 = "inkling2_sliders.paired:INFERENCE"
 inkling2_mini = "inkling2_sliders.slider:INFERENCE"
 inkling2_mini_bullet = "inkling2_sliders.bullet:INFERENCE"
 

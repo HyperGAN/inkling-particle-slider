@@ -11,13 +11,14 @@ from statistics import mean
 import torch
 from particlegan import DEFAULT_RECIPE, get_recipe
 from particle_sliders.audio import AudioRow, PreparedAudioResponse
-from particle_sliders.inference import read_inference
-from .merge import open_inference
+from particle_sliders.inference import open_inference, read_inference
 from particle_sliders.lifecycle import SessionConfig, atomic_json, atomic_save, read_packet
 
 from .measurement import intensity, integrity, qualify_integrity
 from .native import STORAGE_PROFILES, Runtime, file_sha, source_sha
-from .slider import BACKEND, INFERENCE, open_training, prepare_rows
+from . import slider as historical
+
+LEGACY_RUNNER_SHA = "5fd7c3c9c3e563970e3b42a3f5cce775cdee13d946d8bd6d34fdbaa923703b02"
 
 PANEL = Path(__file__).with_name("panel.json")
 
@@ -64,12 +65,21 @@ def run_search(model_dir, device, out, *, storage, resume=False):
         save(training_file, training)
     elif load_json(training_file) != training:
         raise ValueError("previous training cases differ")
+    previous = load_json(out / "plan.json") if resume else {}
+    if resume and "formulation" not in previous:
+        if previous.get("runner_sha256") != LEGACY_RUNNER_SHA:
+            raise ValueError("unrecognized historical Inkling panel runner")
+        backend = historical
+        runtime_type = Runtime
+    else:
+        from . import paired as backend
+        runtime_type = backend.Runtime
     recipe = get_recipe(DEFAULT_RECIPE)
     rates = list(rate_options(recipe))
     plan = {
         "panel": panel, "panel_sha256": file_sha(PANEL),
-        "implementation_sha256": source_sha(),
-        "runner_sha256": file_sha(__file__),
+        "implementation_sha256": source_sha() if backend is historical else backend.source_sha(),
+        "runner_sha256": LEGACY_RUNNER_SHA if backend is historical else file_sha(__file__),
         "model_dir": str(model_dir.resolve()), "device": device, "storage": storage,
         "readout_sha256": file_sha(Path(__file__).with_name("measurement.py")),
         "training_sha256": file_sha(training_file),
@@ -79,6 +89,8 @@ def run_search(model_dir, device, out, *, storage, resume=False):
         "weight_policy": {"ema_decay": None, "selection": "raw"},
         "scoring": "Equal-case mean distinct-bullet intensity ON minus OFF. Integrity is separate.",
     }
+    if backend is not historical:
+        plan["formulation"] = backend.PROFILE
     if not resume:
         save(out / "plan.json", plan)
     elif load_json(out / "plan.json") != json.loads(json.dumps(plan)):
@@ -86,7 +98,7 @@ def run_search(model_dir, device, out, *, storage, resume=False):
     if (out / "result.json").exists():
         return
     qualification = qualify_integrity()
-    runtime = Runtime(model_dir, device, storage)
+    runtime = runtime_type(model_dir, device, storage)
     marker({"native": "loaded", "cuda": torch.cuda.get_device_name(device),
             "allocated_bytes": torch.cuda.memory_allocated(device)})
     controls = []
@@ -106,13 +118,14 @@ def run_search(model_dir, device, out, *, storage, resume=False):
     marker({"native": "panel qualified", "controls": len(controls)})
     rows_path = out / "teachers.pt"
     if not rows_path.exists():
-        rows = prepare_rows(runtime, training)
+        rows = backend.prepare_rows(runtime, training)
         atomic_save(rows_path, {
             "rows": [{**asdict(row), "target": row.target.cpu(), "neutral": row.neutral.cpu()} for row in rows],
-            "prefixes": runtime.prefix_cache,
+            "prefixes": runtime.prefix_cache if backend is historical else {},
         })
     captured = torch.load(rows_path, weights_only=True, map_location=device)
-    runtime.prefix_cache = captured["prefixes"]
+    if backend is historical:
+        runtime.prefix_cache = captured["prefixes"]
     rows = [PreparedAudioResponse(AudioRow(**row["row"]), row["target"], row["neutral"])
             for row in captured["rows"]]
     results = []
@@ -122,7 +135,7 @@ def run_search(model_dir, device, out, *, storage, resume=False):
         settlement = arm / "settlement.json"
         if not settlement.exists():
             config = SessionConfig(
-                BACKEND, f"three-bullets-{DEFAULT_RECIPE}-{label}", model_dir=str(runtime.path), device=device,
+                backend.BACKEND, f"three-bullets-{DEFAULT_RECIPE}-{label}", model_dir=str(runtime.path), device=device,
                 training_file=str(training_file.resolve()), training_sha256=file_sha(training_file),
                 steps=steps, seed=seed, batch=2, rates=options, ema_decay=None, storage=storage,
             )
@@ -145,6 +158,10 @@ def run_search(model_dir, device, out, *, storage, resume=False):
 
 
 def run_arm(arm, config, runtime, rows, controls, steps, limit, label, absolute):
+    if config.backend == historical.BACKEND:
+        open_training = historical.open_training
+    else:
+        from .paired import open_training
     fulls = sorted(arm.glob("FULL[0-9][0-9][0-9].pt"))
     latest = fulls[-1] if fulls else None
     start = int(latest.stem[4:]) if latest else 0
@@ -255,9 +272,10 @@ def main(argv=None):
     if args.command == "search":
         run_search(args.model_dir, args.device, args.out, storage=args.storage, resume=args.resume)
     elif args.raw is None:
-        marker(Runtime(args.model_dir, args.device, args.storage).render(args.prompt, args.max_new_tokens))
+        from .paired_runtime import Runtime as PairedRuntime
+        marker(PairedRuntime(args.model_dir, args.device, args.storage).render(args.prompt, args.max_new_tokens))
     else:
-        with open_inference(args.raw, backend=INFERENCE, options={
+        with open_inference(args.raw, options={
             "model_dir": str(args.model_dir.resolve()), "device": args.device,
         }) as session:
             marker(session.render(prompt=args.prompt, strength=args.strength, max_new_tokens=args.max_new_tokens))
