@@ -66,10 +66,8 @@ class NativeResponse(historical.NativeResponse):
         return dict(super().metadata(), protocol=PROTOCOL, geometry=geometry(), targets=self.slider.names)
 
     def close(self):
-        try:
-            self.close_checkpointing()
-        finally:
-            self.slider.close()
+        self.close_checkpointing()
+        self.slider.close()
 
 
 def _rows(native, pairs):

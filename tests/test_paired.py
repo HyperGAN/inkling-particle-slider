@@ -106,3 +106,17 @@ def test_paired_raw_union_with_identical_sources_matches_summed_strength():
             remove()
     finally:
         native.close()
+
+
+def test_checkpoint_owner_can_retry_teardown_after_forward_conflict():
+    runtime = FixtureRuntime()
+    native = NativeResponse(runtime)
+    layer = runtime.model.model.layers[0]
+    installed = layer.forward
+    layer.forward = lambda *args, **kwargs: installed(*args, **kwargs)
+    with pytest.raises(RuntimeError):
+        native.close()
+    assert all(host._inkling_slider is native.slider for host, _ in native.slider._attached)
+    layer.forward = installed
+    native.close()
+    assert not native.slider._attached
