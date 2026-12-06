@@ -55,3 +55,9 @@ target, adapter attachment point, and update budget together.
 
 [Held-out opening-token diagnostic](evidence/initial-heldout-logits.json) ·
 [Training-prompt diagnostic](evidence/initial-training-logits.json)
+
+## Paired-form default on Inkling 2 Mini Unbound v3
+
+On December 6, 2026, the Studio text fitter completed a stock ParticleGAN 0.16.2 update on the released Unbound v3 weights. Two prompt/cue pairs supplied one 2,304-channel final-token response each. The cycle28 adapter covered all 96 attention projections. Training used one RTX A6000, with 8.15 GiB peak allocated by Torch.
+
+A fresh model load reproduced the trained RAW's observed hidden state bit for bit at strength one and the original frozen response at strength zero. The L2 distance between those responses was 10.02. The same reloaded model also applied an archived 48-projection Q/O adapter. The native update took 264.9 seconds. These measurements cover the training and replay paths. Measuring slider effect on unseen replies requires a held-out comparison. [Checkpoint and metrics](evidence/paired-form-native.json)
