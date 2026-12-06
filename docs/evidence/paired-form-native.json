@@ -1,0 +1,86 @@
+{
+  "qualification": "Studio native training and RAW replay",
+  "cases": {
+    "unbound-v3": {
+      "model": "nokeepai/Inkling-2-Mini-Unbound",
+      "revision": "v3:88e78b0126722a99dcecf26dd7b6cf242860d415f4f74b651e57b18d6abf3b88",
+      "model_sha256": "88e78b0126722a99dcecf26dd7b6cf242860d415f4f74b651e57b18d6abf3b88",
+      "operator": "particle_sliders_vibe.text_model.fit",
+      "steps": 1,
+      "rates": {
+        "g": 0.00075,
+        "d": 0.009,
+        "particle": 0.03
+      },
+      "response_shape": [
+        1,
+        2304
+      ],
+      "target_count": 96,
+      "peak_allocated_gib": 8.152371883392334,
+      "peak_reserved_gib": 8.296875,
+      "raw_sha256": "a10bff2bfc938b6583a9f343ec293928c713d6dba532bae2f78fb4fb1a0e3190",
+      "on_off_l2": 10.016654968261719,
+      "independent_on_bitwise_equal": true,
+      "independently_reloaded_off_bitwise_equal": true,
+      "seconds": 701.8070109323598,
+      "metrics": [
+        {
+          "step": 0,
+          "teacher_hidden_mse": 26.27924919128418,
+          "teacher_logit_mse": 23.025447845458984,
+          "kl_to_teacher": 30.055910110473633,
+          "teacher_top1_pct": 0.0
+        },
+        {
+          "step": 1,
+          "teacher_hidden_mse": 26.295024871826172,
+          "teacher_logit_mse": 22.651403427124023,
+          "kl_to_teacher": 29.992765426635742,
+          "teacher_top1_pct": 0.0,
+          "g_loss": 11.087352752685547,
+          "d_loss": 0.7764818072319031,
+          "seconds": 264.8705851221457
+        }
+      ],
+      "old_raw_replay": {
+        "target_count": 48,
+        "protocol": "all-layers-qo-v2",
+        "sha256": "89259538d1100cb541ae4a7bc8a44da20149055fe97af3423685ad99bda80c38",
+        "on_off_l2": 187.5546417236328
+      }
+    }
+  },
+  "profile": {
+    "formulation": "anima-2b-v2",
+    "generator": "cycle28",
+    "rank": 16,
+    "alpha": 8,
+    "particles": 256,
+    "particle_dim": 4,
+    "router_width": 16,
+    "branch_width": 96,
+    "routing": "dense-softmax",
+    "shared_cloud": true,
+    "zero_init_up": true,
+    "critic": "paired-form-mlp",
+    "critic_width": 128,
+    "hidden_layers": 2,
+    "per_position": true,
+    "spectral_norm": true,
+    "condition": "target-neutral",
+    "coordinates": "absolute",
+    "score_bound": 0,
+    "preset": "unified_v17",
+    "sigma": 0.15,
+    "response_scale": 1.0,
+    "weights": "RAW",
+    "ema_decay": null
+  },
+  "particlegan": "0.16.2",
+  "core_commit": "8b5bdc5fa12877ebf9cf4a87b2dbb8f7c60c4c03",
+  "shared_vibe_commit": "5caa286f56930b87bf1c0388332eef9606ddfa19",
+  "product_commit": "7977d3e55d10e06480d35ae7c8fd0475f7c9b7d7",
+  "hardware": "NVIDIA RTX A6000, single GPU",
+  "teaching": "Two real prompt/cue pairs. Each row was one final-token hidden state, batch size two."
+}

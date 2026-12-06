@@ -108,7 +108,6 @@ through `inkling2-sliders`. Fresh attention panels use the paired-form `inkling2
 Install the shared merge package and this product in the native environment.
 
 ```sh
-pip install 'particle-slider-merging @ git+https://github.com/HyperGAN/particle-sliders.git@84c285b38c56d153fb76cd643bb47346579ae29b#subdirectory=packages/particle-slider-merging'
 pip install -e '.[merge]'
 ```
 

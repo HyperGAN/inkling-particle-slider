@@ -13,12 +13,12 @@ dependencies = [
   "safetensors==0.8.0",
   "accelerate==1.16.0",
   "particlegan>=0.16.0,<=0.16.2",
-  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@3a7f9c4883c69e6126cc5a023d81ca3f5ffdb2b0#subdirectory=packages/particle-sliders-core",
+  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@8b5bdc5fa12877ebf9cf4a87b2dbb8f7c60c4c03#subdirectory=packages/particle-sliders-core",
   "transformers @ git+https://github.com/huggingface/transformers.git@6173a2f679ff4ed393afc499aefc569da7e68bc1",
 ]
 
 [project.optional-dependencies]
-merge = ["particle-slider-merging>=0.2,<0.3"]
+merge = ["particle-slider-merging @ git+https://github.com/HyperGAN/particle-sliders.git@8b5bdc5fa12877ebf9cf4a87b2dbb8f7c60c4c03#subdirectory=packages/particle-slider-merging"]
 
 [project.entry-points."particle_sliders.merge_backends"]
 inkling2_mini_v2 = "inkling2_sliders.merge:paired"
