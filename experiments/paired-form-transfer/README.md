@@ -15,3 +15,5 @@ python evaluate.py --incumbent "$OLD_FIT" --challenger-fit "$NEW_FIT" --snapshot
 ```
 
 Independent results go to `summary.json`. The matched original confirmation panel goes to `original-confirmation.json`. The validator records individual native replies and reader decisions in `replies.json` and `readings-by-prompt.json` for auditing.
+
+To compare the application's own recorded ranking and confirmation, run `python compare_refit.py --incumbent "$OLD_FIT" "$NEW_FIT"`. This reads local receipts and requests no evaluator calls. A completed fit retains its full-strength reading and measured strength curve when the app rejects confirmation. The report gives both selected strengths, reports the intact fraction for each arm, and keeps the full-panel gain null when an arm fails its integrity gate. The matched-prompt difference carries its own usable-prompt count.
