@@ -1,13 +1,18 @@
 """Exercise the native parameter view, checkpointed loop and stock paired game."""
+from dataclasses import replace
 from types import SimpleNamespace
 
+import pytest
 import torch
 from torch import nn
 
-from inkling2_sliders.paired import NativeResponse
+from inkling2_sliders.paired import BACKEND, INFERENCE, PROTOCOL, TRAINING, NativeResponse
 from particle_sliders.anima_v2 import PG_SOURCE_PROFILE, PairedFormCritic, pair_condition
 from particle_sliders.anima_v2_game import AnimaV2Game
 from particle_sliders.audio import AudioRow
+from particle_sliders.inference import read_inference
+from particle_sliders.lifecycle import Binding, SessionConfig, read_packet
+from particle_sliders.response import ResponseSession
 
 
 class AttentionLayer(nn.Module):
@@ -42,7 +47,7 @@ class FixtureRuntime:
         return x[:, -1, :]
 
 
-def test_native_paired_game_preserves_zero_gain_and_releases_all_hooks():
+def test_native_paired_game_preserves_zero_gain_and_releases_all_hooks(tmp_path):
     runtime = FixtureRuntime()
     tower = runtime.model.model
     sources = [host for name, host in tower.named_modules() if name.endswith(".linear")]
@@ -57,7 +62,19 @@ def test_native_paired_game_preserves_zero_gain_and_releases_all_hooks():
         game = AnimaV2Game(native, rows, PairedFormCritic(8), particles=native.particles, conditions=condition,
                            total_steps=1, batch_size=2, seed=2, optimizer_dense_profile="recipe",
                            response_domain="continuous_vector", pg_source_profile=PG_SOURCE_PROFILE)
-        game.step()
+        spec = INFERENCE.specification(native, model_identity=runtime.identity, protocol=PROTOCOL,
+                                       configuration={"fresh_initialization": native.initialization})
+        session = ResponseSession(SessionConfig(BACKEND, "loop-fixture"),
+                                  replace(TRAINING.capabilities, response_shape=(1, 8)),
+                                  Binding(game, native.close, inference=spec, response=native.response))
+        session.step()
+        raw_path, full_path = tmp_path / "RAW.pt", tmp_path / "FULL.pt"
+        full = session.checkpoint(full_path)
+        session.export_inference(raw_path)
+        raw = read_inference(raw_path)
+        assert raw["origin"]["completed_steps"] == 1 and raw["specification"]["backend"] == BACKEND
+        session.restore(read_packet(full_path))
+        assert session.checkpoint()["sha256"] == full["sha256"]
         assert game.completed_steps == 1 and game.signature["pg_version"] == "0.16.2"
         assert not torch.equal(native.sample(rows[0]), rows[0].neutral)
         assert torch.equal(native.sample(rows[0], scale=0.), rows[0].neutral)
@@ -66,3 +83,26 @@ def test_native_paired_game_preserves_zero_gain_and_releases_all_hooks():
         native.close()
     assert [host.forward for host in sources] == forwards
     assert all(not hasattr(layer, "_adapter_scale_checkpoint") for layer in tower.layers)
+
+
+def test_paired_raw_union_with_identical_sources_matches_summed_strength():
+    install_routed_union = pytest.importorskip("particle_slider_merging.projections").install_routed_union
+
+    runtime = FixtureRuntime()
+    native = NativeResponse(runtime)
+    try:
+        with torch.no_grad():
+            for branch in native.slider.projections.values():
+                branch.up.weight.normal_(0, 0.01)
+        network = native.network
+        source = dict(network=network.state_dict())
+        ids = (2, 4)
+        reference = native._response(ids, scale=.75).detach()
+        session = SimpleNamespace(binding=SimpleNamespace(network=network))
+        remove = install_routed_union(session, [source, source], [.5, .25])
+        try:
+            assert torch.allclose(native._response(ids, scale=1.), reference, rtol=1e-5, atol=1e-5)
+        finally:
+            remove()
+    finally:
+        native.close()
