@@ -18,7 +18,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-merge = ["particle-slider-merging @ git+https://github.com/HyperGAN/particle-sliders.git@123a1c9f7d37f85d3098b4735a225f8c3a0e6a26#subdirectory=packages/particle-slider-merging"]
+merge = ["particle-slider-merging>=0.2,<0.3"]
 
 [project.entry-points."particle_sliders.merge_backends"]
 inkling2_mini_v2 = "inkling2_sliders.merge:paired"
