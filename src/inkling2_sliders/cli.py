@@ -9,7 +9,8 @@ from pathlib import Path
 from statistics import mean
 
 import torch
-from particlegan import DEFAULT_RECIPE, get_recipe
+from particlegan import get_recipe
+from particle_sliders.anima_v2 import PRESET
 from particle_sliders.audio import AudioRow, PreparedAudioResponse
 from particle_sliders.inference import open_inference, read_inference
 from particle_sliders.lifecycle import SessionConfig, atomic_json, atomic_save, read_packet
@@ -74,7 +75,7 @@ def run_search(model_dir, device, out, *, storage, resume=False):
     else:
         from . import paired as backend
         runtime_type = backend.Runtime
-    recipe = get_recipe(DEFAULT_RECIPE)
+    recipe = get_recipe(PRESET)
     rates = list(rate_options(recipe))
     plan = {
         "panel": panel, "panel_sha256": file_sha(PANEL),
@@ -135,7 +136,7 @@ def run_search(model_dir, device, out, *, storage, resume=False):
         settlement = arm / "settlement.json"
         if not settlement.exists():
             config = SessionConfig(
-                backend.BACKEND, f"three-bullets-{DEFAULT_RECIPE}-{label}", model_dir=str(runtime.path), device=device,
+                backend.BACKEND, f"three-bullets-{PRESET}-{label}", model_dir=str(runtime.path), device=device,
                 training_file=str(training_file.resolve()), training_sha256=file_sha(training_file),
                 steps=steps, seed=seed, batch=2, rates=options, ema_decay=None, storage=storage,
             )

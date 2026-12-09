@@ -75,7 +75,7 @@ def test_native_paired_game_preserves_zero_gain_and_releases_all_hooks(tmp_path)
         assert raw["origin"]["completed_steps"] == 1 and raw["specification"]["backend"] == BACKEND
         session.restore(read_packet(full_path))
         assert session.checkpoint()["sha256"] == full["sha256"]
-        assert game.completed_steps == 1 and game.signature["pg_version"] == "0.16.2"
+        assert game.completed_steps == 1 and game.signature["pg_version"] == "0.17.0"
         assert not torch.equal(native.sample(rows[0]), rows[0].neutral)
         assert torch.equal(native.sample(rows[0], scale=0.), rows[0].neutral)
         assert all(torch.count_nonzero(branch.up.weight) for branch in native.slider.projections.values())

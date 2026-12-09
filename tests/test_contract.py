@@ -5,7 +5,8 @@ import pytest
 import torch
 from torch import nn
 
-from particlegan import DEFAULT_RECIPE, get_recipe
+from particlegan import get_recipe
+from particle_sliders.anima_v2 import PRESET
 from particle_sliders.backends import AdapterParameters
 from transformers.core_model_loading import Inkling2LoopDequantizeExperts
 
@@ -16,8 +17,8 @@ from inkling2_sliders.slider import Slider
 
 
 def test_rate_options_vary_one_optimizer_role():
-    recipe = get_recipe(DEFAULT_RECIPE)
-    assert DEFAULT_RECIPE == "unified_v17"
+    recipe = get_recipe(PRESET)
+    assert PRESET == "unified_v17"
     assert recipe.ema_decay == 0
     rates = list(rate_options(recipe))
     assert len(asdict(recipe)) == 179
