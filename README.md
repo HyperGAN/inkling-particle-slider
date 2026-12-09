@@ -55,7 +55,7 @@ the generated text, token IDs, and stopping status.
 
 ## Train a slider from a phrase
 
-The separate `vibe` package runs the shared text `--vibe` workflow on Inkling’s frozen three-pass CUDA model and trains with stock Unified v17 from ParticleGAN 0.16.2. Start in a separate Python 3.12 environment, install a CUDA build of Torch 2.13, and install the product from this checkout.
+The separate `vibe` package runs the shared text `--vibe` workflow on Inkling’s frozen three-pass CUDA model and trains with stock Unified v17 from ParticleGAN 0.17.0. Start in a separate Python 3.12 environment, install a CUDA build of Torch 2.13, and install the product from this checkout.
 
 ```sh
 python -m pip install ./vibe
@@ -82,7 +82,7 @@ inkling-vibe --snapshot ./model --prompt "Welcome a neighbor to the garden." --a
 ## Train and evaluate
 
 For a fresh run, install this checkout with `python -m pip install .` in a
-CUDA environment. It uses ParticleGAN 0.16.0 and Particle Sliders Core
+CUDA environment. It uses ParticleGAN 0.17.0 and Particle Sliders Core
 0.16.0 with stock Unified v17 and explicit continuous penalties. Download
 the pinned model as above, then run the
 [bullet-margin experiment](experiments/bullet-margin/run_search.py) from

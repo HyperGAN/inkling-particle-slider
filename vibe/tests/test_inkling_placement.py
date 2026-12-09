@@ -1,4 +1,5 @@
 import json
+from importlib.metadata import version
 from types import SimpleNamespace
 
 import pytest
@@ -8,8 +9,8 @@ from torch import nn
 
 from inkling_vibe import ALL_QO, HISTORICAL_SOURCES, LAST_BLOCK, PROTOCOL, InklingVibeModel
 from inkling2_native.paired_runtime import Runtime, attention_targets
-from particle_sliders.anima_v2 import PROFILE, Cycle28Branch
-from particle_sliders_vibe.text_model import LEGACY_FORMAT, LEGACY_PG_VERSION, TextAdapter
+from particle_sliders.anima_v2 import PROFILE, Cycle28Branch, geometry
+from particle_sliders_vibe.text_model import LEGACY_FORMAT, LEGACY_PG_VERSION, PAIRED_FORMAT, TextAdapter
 
 
 def tower():
@@ -22,6 +23,40 @@ def tower():
             proj.linear = nn.Linear(8, 8)
             setattr(layer.self_attn, kind, proj)
     return host
+
+
+@pytest.mark.parametrize("release", ["0.16.2", "0.17.0"])
+def test_paired_raw_replays_on_current_runtime(tmp_path, release):
+    assert version("particlegan") == "0.17.0"
+    t = tower()
+    model = nn.Module()
+    model.model = t
+    native = dict(model="fixture", implementation_sha256="fresh", files={"weights": "same"})
+    host = InklingVibeModel(SimpleNamespace(model=model, tokenizer=None, identity=native))
+    adapter = host.new_adapter("source")
+    module = t.get_submodule(adapter.names[0])
+    inputs = torch.randn(2, 8)
+    with torch.no_grad():
+        baseline = module(inputs)
+        for branch in adapter.branches:
+            branch.up.weight.fill_(0.05)
+        with host.mixer.scales({"source": 1.0}):
+            expected = module(inputs)
+        assert not torch.equal(expected, baseline)
+        state = adapter.state_dict()
+        host.mixer.close()
+        raw = tmp_path / "slider.safetensors"
+        meta = dict(format=PAIRED_FORMAT, formulation=PROFILE, geometry=geometry(),
+                    identity=host.identity, targets=adapter.names, weights="raw", ema_decay=None, particlegan=release)
+        save_file(state, raw, metadata={"text_vibe": json.dumps(meta)})
+        try:
+            host.load_adapter("loaded", raw)
+            with host.mixer.scales({"loaded": 1.0}):
+                torch.testing.assert_close(module(inputs), expected, rtol=0, atol=0)
+            with host.mixer.scales({"loaded": 0.0}):
+                torch.testing.assert_close(module(inputs), baseline, rtol=0, atol=0)
+        finally:
+            host.mixer.close()
 
 
 @pytest.mark.parametrize("protocol", [ALL_QO, LAST_BLOCK])

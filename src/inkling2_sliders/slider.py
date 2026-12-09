@@ -8,11 +8,11 @@ from pathlib import Path
 
 import torch
 from torch import nn
-from particlegan import DEFAULT_RECIPE
 from particlegan.init import R2Normal
 from particle_sliders.adapter_activation import push_activation, restore_activation
 from particle_sliders.adapter_attachment import atomic_attachment
 from particle_sliders.audio import ARLastHiddenResponseAdapter, AudioResponseCritic, AudioRow, audio_conditions
+from particle_sliders.anima_v2 import PRESET
 from particle_sliders.engine import ConditionalParticleGAN, PG_SOURCE_PROFILE, PG_VERSION
 from particle_sliders.field_critic import seed_initialization_rng
 from particle_sliders.inference import InferenceBackend, InferenceBinding, native_identity
@@ -212,7 +212,7 @@ def _prepare(options, *, cohort, receipt, resident, prepared):
             )
             game = ConditionalParticleGAN(
                 native, rows, critic, conditions=conditions, particles=native.particles,
-                preset=DEFAULT_RECIPE, optimizer_dense_profile="recipe",
+                preset=PRESET, optimizer_dense_profile="recipe",
                 response_domain="continuous_vector", penalty_input_domain="continuous",
                 total_steps=options["steps"], seed=options["seed"], batch_size=options["batch"],
                 recipe_overrides=options["rates"],
