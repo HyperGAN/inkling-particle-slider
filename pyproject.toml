@@ -41,3 +41,6 @@ inkling2_mini_bullet = "inkling2_sliders.bullet:INFERENCE"
 
 [tool.setuptools.package-data]
 inkling2_sliders = ["*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
