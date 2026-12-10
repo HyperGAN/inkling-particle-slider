@@ -58,6 +58,8 @@ target, adapter attachment point, and update budget together.
 
 ## Paired-form default on both Inkling 2 Mini snapshots
 
+These runs predate the joint2 port and used the cycle28 profile; fresh fits now train `particle-joint2-r16-v1`.
+
 On December 6, 2026, the Studio text fitter completed one stock ParticleGAN 0.16.2 update on each frozen model. The same two prompt/cue pairs supplied one 2,304-channel final-token hidden state each. The rank-16 cycle28 adapter covered all 96 attention projections. Both runs used seed 1, batch two, a 1,024-update schedule and one RTX A6000.
 
 | Frozen model | Update time | Peak Torch allocation | Trained ON–OFF hidden-state L2 | Archived adapter replayed |

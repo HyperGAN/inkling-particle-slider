@@ -10,7 +10,7 @@ from statistics import mean
 
 import torch
 from particlegan import get_recipe
-from particle_sliders.anima_v2 import PRESET
+from particle_sliders.joint2 import PRESET
 from particle_sliders.audio import AudioRow, PreparedAudioResponse
 from particle_sliders.inference import open_inference, read_inference
 from particle_sliders.lifecycle import SessionConfig, atomic_json, atomic_save, read_packet
@@ -90,8 +90,11 @@ def run_search(model_dir, device, out, *, storage, resume=False):
         "weight_policy": {"ema_decay": None, "selection": "raw"},
         "scoring": "Equal-case mean distinct-bullet intensity ON minus OFF. Integrity is separate.",
     }
+    formulation = None
     if backend is not historical:
-        plan["formulation"] = backend.PROFILE
+        # Fresh panels train joint2; a resumed paired panel keeps the formulation it recorded.
+        formulation = previous.get("formulation", backend.PROFILE) if resume else backend.PROFILE
+        plan["formulation"] = formulation
     if not resume:
         save(out / "plan.json", plan)
     elif load_json(out / "plan.json") != json.loads(json.dumps(plan)):
@@ -141,7 +144,8 @@ def run_search(model_dir, device, out, *, storage, resume=False):
                 steps=steps, seed=seed, batch=2, rates=options, ema_decay=None, storage=storage,
             )
             save(arm / "config.json", config.as_dict())
-            result = run_arm(arm, config, runtime, rows, controls, steps, limit, label, absolute)
+            result = run_arm(arm, config, runtime, rows, controls, steps, limit, label, absolute,
+                             formulation=formulation)
             save(settlement, result)
         results.append(load_json(settlement))
         save(out / "settlements.json", results)
@@ -158,11 +162,13 @@ def run_search(model_dir, device, out, *, storage, resume=False):
     marker({"best_score": highest, "best_tested": selected, "finished": len(results)})
 
 
-def run_arm(arm, config, runtime, rows, controls, steps, limit, label, absolute):
+def run_arm(arm, config, runtime, rows, controls, steps, limit, label, absolute, *, formulation=None):
     if config.backend == historical.BACKEND:
         open_training = historical.open_training
     else:
+        from functools import partial
         from .paired import open_training
+        open_training = partial(open_training, formulation=formulation)
     fulls = sorted(arm.glob("FULL[0-9][0-9][0-9].pt"))
     latest = fulls[-1] if fulls else None
     start = int(latest.stem[4:]) if latest else 0
