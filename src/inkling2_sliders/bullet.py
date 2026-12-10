@@ -10,7 +10,7 @@ from torch import nn
 from particle_sliders.adapter_activation import push_activation, restore_activation
 from particle_sliders.audio import AudioResponseCritic
 from particle_sliders.backends import AdapterParameters
-from particle_sliders.anima_v2 import PRESET
+from particle_sliders.joint2 import PRESET
 from particle_sliders.engine import ConditionalParticleGAN, PG_SOURCE_PROFILE, PG_VERSION
 from particle_sliders.field_critic import seed_initialization_rng
 from particle_sliders.inference import InferenceBackend, InferenceBinding, native_identity

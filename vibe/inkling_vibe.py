@@ -4,11 +4,15 @@ import json
 
 import torch
 from inkling2_native.paired_runtime import Runtime, attention_targets
-from particle_sliders.anima_v2 import PROFILE
+from particle_sliders.anima_v2 import PROFILE as CYCLE28_PROFILE
+from particle_sliders.joint2 import PROFILE
 from particle_sliders_vibe.text_model import TextAdapter, TextModel
 from safetensors import safe_open
 
 
+# Placement identity for Q/K/V/O on every layer at the last token. Archived cycle28
+# RAWs record this exact string, so fresh joint2 fits keep it; the RAW's own
+# formulation and geometry say which generator it carries.
 PROTOCOL = "three-pass-last-token-qkvo-cycle28-v1"
 LAST_BLOCK = "last-block-attention-v1"
 ALL_QO = "all-layers-qo-v2"
@@ -51,7 +55,7 @@ class InklingVibeModel(TextModel):
 
     def new_adapter(self, key, *, formulation=PROFILE):
         placement = self.identity["protocol"]
-        if formulation == PROFILE and placement == PROTOCOL:
+        if formulation in (PROFILE, CYCLE28_PROFILE) and placement == PROTOCOL:
             names = attention_targets(self.tower)
         elif formulation is None and placement == LAST_BLOCK:
             names = attention_targets(self.tower, final_only=True)

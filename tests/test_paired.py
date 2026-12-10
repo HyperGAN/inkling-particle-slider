@@ -6,9 +6,13 @@ import pytest
 import torch
 from torch import nn
 
-from inkling2_sliders.paired import BACKEND, INFERENCE, PROTOCOL, TRAINING, NativeResponse
-from particle_sliders.anima_v2 import PG_SOURCE_PROFILE, PairedFormCritic, pair_condition
+from inkling2_sliders.paired import BACKEND, INFERENCE, PROTOCOLS, TRAINING, NativeResponse
+from particle_sliders.anima_v2 import PROFILE as CYCLE28_PROFILE, Cycle28Branch, PairedFormCritic
 from particle_sliders.anima_v2_game import AnimaV2Game
+from particle_sliders.joint2 import (
+    PG_SOURCE_PROFILE, PROFILE, JointComparatorCritic, SharedNetBranch, pair_condition,
+)
+from particle_sliders.joint2_game import Joint2Game
 from particle_sliders.audio import AudioRow
 from particle_sliders.inference import read_inference
 from particle_sliders.lifecycle import Binding, SessionConfig, read_packet
@@ -47,22 +51,43 @@ class FixtureRuntime:
         return x[:, -1, :]
 
 
-def test_native_paired_game_preserves_zero_gain_and_releases_all_hooks(tmp_path):
+GAMES = {PROFILE: (JointComparatorCritic, Joint2Game, SharedNetBranch),
+         CYCLE28_PROFILE: (PairedFormCritic, AnimaV2Game, Cycle28Branch)}
+
+
+def test_fresh_paired_slider_is_the_joint2_winner():
+    native = NativeResponse(FixtureRuntime())
+    try:
+        branches = list(native.slider.projections.values())
+        assert native.slider.formulation == PROFILE == "particle-joint2-r16-v1"
+        assert all(isinstance(branch, SharedNetBranch) for branch in branches)
+        assert {id(branch.net) for branch in branches} == {id(native.slider.net)}
+        assert native.metadata()["protocol"] == PROTOCOLS[PROFILE]
+        assert native.metadata()["geometry"]["formulation"] == PROFILE
+    finally:
+        native.close()
+
+
+@pytest.mark.parametrize("formulation", [PROFILE, CYCLE28_PROFILE])
+def test_native_paired_game_preserves_zero_gain_and_releases_all_hooks(tmp_path, formulation):
+    critic_type, game_type, branch_type = GAMES[formulation]
     runtime = FixtureRuntime()
     tower = runtime.model.model
     sources = [host for name, host in tower.named_modules() if name.endswith(".linear")]
     forwards = [host.forward for host in sources]
-    native = NativeResponse(runtime)
+    native = NativeResponse(runtime, formulation)
     try:
         assert len(native.slider.names) == 8 and native.particles.shape == (256, 4)
+        assert all(isinstance(branch, branch_type) for branch in native.slider.projections.values())
         assert len({id(p) for p in native.network.parameters()}) == len(list(native.slider.parameters()))
         rows = [native.prepare(AudioRow((3, 1), (3, 2))), native.prepare(AudioRow((1, 4), (1, 5)))]
         assert torch.equal(native.sample(rows[0]), rows[0].neutral)
         condition = pair_condition(torch.cat([r.target for r in rows]), torch.cat([r.neutral for r in rows]))
-        game = AnimaV2Game(native, rows, PairedFormCritic(8), particles=native.particles, conditions=condition,
-                           total_steps=1, batch_size=2, seed=2, optimizer_dense_profile="recipe",
-                           response_domain="continuous_vector", pg_source_profile=PG_SOURCE_PROFILE)
-        spec = INFERENCE.specification(native, model_identity=runtime.identity, protocol=PROTOCOL,
+        game = game_type(native, rows, critic_type(8), particles=native.particles, conditions=condition,
+                         total_steps=1, batch_size=2, seed=2, optimizer_dense_profile="recipe",
+                         response_domain="continuous_vector", pg_source_profile=PG_SOURCE_PROFILE)
+        assert game.signature["formulation"]["formulation"] == formulation
+        spec = INFERENCE.specification(native, model_identity=runtime.identity, protocol=PROTOCOLS[formulation],
                                        configuration={"fresh_initialization": native.initialization})
         session = ResponseSession(SessionConfig(BACKEND, "loop-fixture"),
                                   replace(TRAINING.capabilities, response_shape=(1, 8)),
@@ -85,11 +110,16 @@ def test_native_paired_game_preserves_zero_gain_and_releases_all_hooks(tmp_path)
     assert all(not hasattr(layer, "_adapter_scale_checkpoint") for layer in tower.layers)
 
 
-def test_paired_raw_union_with_identical_sources_matches_summed_strength():
+@pytest.mark.parametrize("formulation", [
+    CYCLE28_PROFILE,
+    pytest.param(PROFILE, marks=pytest.mark.xfail(
+        strict=True, reason="particle-slider-merging 0.2 routed unions do not cover the adapter-owned joint2 shared net")),
+])
+def test_paired_raw_union_with_identical_sources_matches_summed_strength(formulation):
     install_routed_union = pytest.importorskip("particle_slider_merging.projections").install_routed_union
 
     runtime = FixtureRuntime()
-    native = NativeResponse(runtime)
+    native = NativeResponse(runtime, formulation)
     try:
         with torch.no_grad():
             for branch in native.slider.projections.values():

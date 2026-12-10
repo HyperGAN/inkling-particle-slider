@@ -12,7 +12,7 @@ from particlegan.init import R2Normal
 from particle_sliders.adapter_activation import push_activation, restore_activation
 from particle_sliders.adapter_attachment import atomic_attachment
 from particle_sliders.audio import ARLastHiddenResponseAdapter, AudioResponseCritic, AudioRow, audio_conditions
-from particle_sliders.anima_v2 import PRESET
+from particle_sliders.joint2 import PRESET
 from particle_sliders.engine import ConditionalParticleGAN, PG_SOURCE_PROFILE, PG_VERSION
 from particle_sliders.field_critic import seed_initialization_rng
 from particle_sliders.inference import InferenceBackend, InferenceBinding, native_identity
@@ -159,8 +159,8 @@ def _validate(options):
     if set(options) != expected:
         raise ValueError("Inkling training requires exact model, device, data, budget, rates and EMA fields")
     require_no_weight_ema(options["ema_decay"])
-    if version("particle-sliders-core") != "0.16.0":
-        raise ValueError("install the reviewed Particle Sliders core 0.16.0")
+    if version("particle-sliders-core") != "0.17.0":
+        raise ValueError("install the reviewed Particle Sliders core 0.17.0")
     device = torch.device(options["device"])
     if device.type != "cuda" or device.index is None:
         raise ValueError("production training requires explicit CUDA placement")

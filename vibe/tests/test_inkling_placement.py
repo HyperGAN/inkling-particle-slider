@@ -9,8 +9,11 @@ from torch import nn
 
 from inkling_vibe import ALL_QO, HISTORICAL_SOURCES, LAST_BLOCK, PROTOCOL, InklingVibeModel
 from inkling2_native.paired_runtime import Runtime, attention_targets
-from particle_sliders.anima_v2 import PROFILE, Cycle28Branch, geometry
-from particle_sliders_vibe.text_model import LEGACY_FORMAT, LEGACY_PG_VERSION, PAIRED_FORMAT, TextAdapter
+from particle_sliders.anima_v2 import PROFILE as CYCLE28_PROFILE
+from particle_sliders.joint2 import PROFILE, SharedNetBranch
+from particle_sliders_vibe.text_model import (
+    LEGACY_FORMAT, LEGACY_PG_VERSION, PROFILE_FORMATS, TextAdapter, geometry,
+)
 
 
 def tower():
@@ -25,15 +28,16 @@ def tower():
     return host
 
 
-@pytest.mark.parametrize("release", ["0.16.2", "0.17.0"])
-def test_paired_raw_replays_on_current_runtime(tmp_path, release):
+@pytest.mark.parametrize("release, formulation", [("0.16.2", CYCLE28_PROFILE), ("0.17.0", CYCLE28_PROFILE),
+                                                  ("0.17.0", PROFILE)])
+def test_paired_raw_replays_on_current_runtime(tmp_path, release, formulation):
     assert version("particlegan") == "0.17.0"
     t = tower()
     model = nn.Module()
     model.model = t
     native = dict(model="fixture", implementation_sha256="fresh", files={"weights": "same"})
     host = InklingVibeModel(SimpleNamespace(model=model, tokenizer=None, identity=native))
-    adapter = host.new_adapter("source")
+    adapter = host.new_adapter("source", formulation=formulation)
     module = t.get_submodule(adapter.names[0])
     inputs = torch.randn(2, 8)
     with torch.no_grad():
@@ -46,7 +50,7 @@ def test_paired_raw_replays_on_current_runtime(tmp_path, release):
         state = adapter.state_dict()
         host.mixer.close()
         raw = tmp_path / "slider.safetensors"
-        meta = dict(format=PAIRED_FORMAT, formulation=PROFILE, geometry=geometry(),
+        meta = dict(format=PROFILE_FORMATS[formulation], formulation=formulation, geometry=geometry(formulation),
                     identity=host.identity, targets=adapter.names, weights="raw", ema_decay=None, particlegan=release)
         save_file(state, raw, metadata={"text_vibe": json.dumps(meta)})
         try:
@@ -68,7 +72,8 @@ def test_legacy_archive_and_v2_run_on_their_own_registered_projections(tmp_path,
     host = InklingVibeModel(SimpleNamespace(model=model, tokenizer=None, identity=native))
     fresh = host.new_adapter("fresh")
     assert fresh.formulation == PROFILE and fresh.names == attention_targets(t)
-    assert fresh.particles.shape == (256, 4) and all(isinstance(b, Cycle28Branch) for b in fresh.branches)
+    assert fresh.particles.shape == (256, 4) and all(isinstance(b, SharedNetBranch) for b in fresh.branches)
+    assert {id(b.net) for b in fresh.branches} == {id(fresh.net)}
     legacy_names = attention_targets(t, final_only=True) if protocol == LAST_BLOCK else attention_targets(t, kinds=("q_proj", "o_proj"))
     old = TextAdapter(t, formulation=None, names=legacy_names)
     with torch.no_grad():
