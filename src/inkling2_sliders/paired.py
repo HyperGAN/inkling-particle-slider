@@ -1,7 +1,8 @@
 """Joint2 native Inkling training, FULL resume and RAW inference factories.
 
 Fresh fits train the particle-joint2-r16-v1 winner. Archived cycle28
-(anima-2b-v2) FULLs and RAWs keep resuming and loading under their own protocol.
+(anima-2b-v2) RAWs keep loading under their own protocol; their FULLs resume
+with the product revision that wrote them.
 """
 from dataclasses import replace
 import json
@@ -10,19 +11,12 @@ from pathlib import Path
 import torch
 from torch import nn
 from particle_sliders.adapter_attachment import atomic_attachment
-from particle_sliders import anima_v2 as cycle28
-from particle_sliders.anima_v2 import PROFILE as CYCLE28_PROFILE, Cycle28Projection, PairedFormCritic
-from particle_sliders.anima_v2_game import AnimaV2Game
-from particle_sliders import joint2
-from particle_sliders.joint2 import (
-    PG_SOURCE_PROFILE, PG_VERSION, PROFILE, PRESET, SIGMA, RESPONSE_SCALE, JointComparatorCritic,
-    SharedNetProjection, pair_condition, shared_net,
-)
-from particle_sliders.joint2_game import Joint2Game
+from particle_sliders.anima_v2 import PROFILE as CYCLE28_PROFILE
+from particle_sliders.joint2 import PG_SOURCE_PROFILE, PG_VERSION, PROFILE, PRESET, SIGMA, RESPONSE_SCALE
 from particle_sliders.audio import ARLastHiddenResponseAdapter, AudioRow
-from particle_sliders.field_critic import seed_initialization_rng
 from particle_sliders.inference import InferenceBackend, InferenceBinding, native_identity
 from particle_sliders.lifecycle import Binding, _check_packet, read_packet
+from particle_sliders.paired_profiles import PROFILES, paired_conditions, seeded
 from particle_sliders.response import ResponseBackend, TRAINING as FULL_SCHEMA
 
 from . import slider as historical
@@ -33,8 +27,6 @@ PROTOCOL = "inkling2-three-pass-joint2-final-token-v1"
 CYCLE28_PROTOCOL = "inkling2-three-pass-cycle28-final-token-v1"
 # Fresh fits use joint2; archived cycle28 FULLs and RAWs keep their recorded protocol.
 PROTOCOLS = {PROFILE: PROTOCOL, CYCLE28_PROFILE: CYCLE28_PROTOCOL}
-PROFILES = {PROFILE: joint2, CYCLE28_PROFILE: cycle28}
-GAMES = {PROFILE: (JointComparatorCritic, Joint2Game), CYCLE28_PROFILE: (PairedFormCritic, AnimaV2Game)}
 
 
 
@@ -52,18 +44,17 @@ class Slider(historical.Slider):
             for host in hosts
         ):
             raise ValueError("expected distinct unbound Inkling attention projections")
-        self.particles = PROFILES[formulation].shared_particles(device=hosts[0].weight.device)
-        if formulation == PROFILE:
-            # One shared mixing net for every branch, owned and saved here once.
-            self.net = shared_net(device=hosts[0].weight.device)
+        paired = PROFILES[formulation]
+        self.particles, net = paired.bank(device=hosts[0].weight.device)
+        nets = () if net is None else (net,)
+        if nets:
+            # joint2: one shared mixing net for every branch, owned and saved here once.
+            self.net = net
         self.projections = nn.ModuleDict()
         self._attached = []
         for name, host in zip(self.names, hosts, strict=True):
             key = name.replace(".", "_")
-            if formulation == PROFILE:
-                projection = SharedNetProjection(key, host, self.particles, self.net)
-            else:
-                projection = Cycle28Projection(key, host, self.particles)
+            projection = paired.projection(key, host, self.particles, *nets)
             self.projections[key] = projection
             object.__setattr__(host, "_inkling_slider", self)
             self._attached.append((host, projection))
@@ -112,22 +103,21 @@ def _prepare(options, *, cohort, receipt, resident, prepared, formulation=PROFIL
     if (not isinstance(runtime, Runtime) or runtime.path != Path(options["model_dir"]).resolve()
             or runtime.device != torch.device(options["device"]) or runtime.storage != options["storage"]):
         raise ValueError("runtime differs from the paired Inkling model, device or storage")
-    with torch.random.fork_rng(devices=[runtime.device.index]):
-        seed_initialization_rng(options["seed"], [runtime.device.index])
+    with seeded(options["seed"], [runtime.device.index]):
         native = NativeResponse(runtime, formulation)
         try:
             rows = prepared
             if rows is None:
                 rows = _rows(native, json.loads(Path(options["training_file"]).read_text()))
-            conditions = pair_condition(torch.cat([row.target for row in rows]), torch.cat([row.neutral for row in rows]))
-            critic_type, game_type = GAMES[formulation]
-            critic = critic_type(historical.WIDTH).to(runtime.device)
-            native.initialization = receipt if receipt is not None else PROFILES[formulation].initialize_fresh(
+            conditions = paired_conditions(rows)
+            paired = PROFILES[formulation]
+            critic = paired.critic(historical.WIDTH).to(runtime.device)
+            native.initialization = receipt if receipt is not None else paired.module.initialize_fresh(
                 native.slider, critic, seed=options["seed"], cohort_id=cohort,
                 source_identity=dict(implementation=source_sha(), formulation=formulation),
                 particles=native.particles,
             )
-            game = game_type(
+            game = paired.game(
                 native, rows, critic, conditions=conditions, particles=native.particles,
                 preset=PRESET, optimizer_dense_profile="recipe", sigma=SIGMA, response_scale=RESPONSE_SCALE,
                 response_domain="continuous_vector", penalty_input_domain="continuous", pg_source_profile=PG_SOURCE_PROFILE,

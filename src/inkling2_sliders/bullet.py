@@ -12,9 +12,9 @@ from particle_sliders.audio import AudioResponseCritic
 from particle_sliders.backends import AdapterParameters
 from particle_sliders.joint2 import PRESET
 from particle_sliders.engine import ConditionalParticleGAN, PG_SOURCE_PROFILE, PG_VERSION
-from particle_sliders.field_critic import seed_initialization_rng
 from particle_sliders.inference import InferenceBackend, InferenceBinding, native_identity
 from particle_sliders.lifecycle import Binding, _check_packet, read_packet
+from particle_sliders.paired_profiles import seeded
 from particle_sliders.response import ResponseBackend, ResponseCapabilities, TRAINING as FULL_SCHEMA
 from particle_sliders.routed_projection import TinyParticleProjection
 
@@ -203,8 +203,7 @@ def _prepare(options, *, cohort, receipt, resident, prepared):
     if (runtime.path != Path(options["model_dir"]).resolve()
             or runtime.device != torch.device(options["device"]) or runtime.storage != options["storage"]):
         raise ValueError("resident runtime differs from the frozen training profile")
-    with torch.random.fork_rng(devices=[runtime.device.index]):
-        seed_initialization_rng(options["seed"], [runtime.device.index])
+    with seeded(options["seed"], [runtime.device.index]):
         rows = prepared
         if rows is None:
             rows = prepare_rows(runtime, json.loads(Path(options["training_file"]).read_text()))
