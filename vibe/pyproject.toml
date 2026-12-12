@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "inkling-particle-vibe"
-version = "0.3.0"
+version = "0.4.0"
 description = "Phrase-trained Inkling 2 Mini text adapters using the shared Anima-style vibe workflow"
 requires-python = ">=3.12"
 license = "MIT"
@@ -17,10 +17,17 @@ dependencies = [
 
 [project.scripts]
 inkling-vibe = "inkling_vibe:main"
+inkling-base-vibe = "inkling_base:main"
+
+[project.entry-points."particle_sliders.text_vibe_backends"]
+inkling-2-mini-base = "inkling_base:BACKEND"
+
+[project.entry-points."particle_sliders.merge_backends"]
+inkling-2-mini-base = "particle_sliders_vibe.text_merge:merge"
 
 [tool.setuptools]
 packages = ["inkling2_native"]
-py-modules = ["inkling_vibe"]
+py-modules = ["inkling_vibe", "inkling_base"]
 
 [tool.setuptools.package-data]
 inkling2_native = ["model-lock*.json"]

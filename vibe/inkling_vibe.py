@@ -39,11 +39,12 @@ def load_model(snapshot):
 
 
 class InklingVibeModel(TextModel):
+    model_id = "inkling-2-mini"
     training_formulation = PROFILE
 
     def __init__(self, runtime):
         self.runtime = runtime
-        identity = {"model": "inkling-2-mini", "native": runtime.identity, "protocol": PROTOCOL}
+        identity = {"model": self.model_id, "native": runtime.identity, "protocol": PROTOCOL}
         super().__init__(runtime.model, runtime.tokenizer, runtime.model.model, identity)
 
     def encode(self, prompt, cue=""):
@@ -79,17 +80,17 @@ class InklingVibeModel(TextModel):
             native=dict(self.runtime.identity, implementation_sha256=source),
         )
 
-    def load_adapter(self, key, path):
+    def load_adapter(self, key, path, *, calibrated=True):
         with safe_open(path, framework="pt", device="cpu") as source:
             meta = json.loads((source.metadata() or {}).get("text_vibe", "{}"))
         identity = meta.get("identity", {})
         if identity.get("protocol") not in HISTORICAL_SOURCES:
-            return super().load_adapter(key, path)
+            return super().load_adapter(key, path, calibrated=calibrated)
         if not self.matches_frozen_identity(identity):
             raise ValueError("Inkling archive belongs to a different frozen model or runtime")
         reader = copy(self)
         reader.identity = identity
-        return TextModel.load_adapter(reader, key, path)
+        return TextModel.load_adapter(reader, key, path, calibrated=calibrated)
 
     def reply(self, prompt, **kwargs):
         result = super().reply(prompt, **kwargs)

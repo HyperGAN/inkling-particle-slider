@@ -1,0 +1,66 @@
+"""The Base entry point must never inherit an assistant template or chat adapter."""
+import json
+from types import SimpleNamespace
+
+import pytest
+import torch
+from safetensors.torch import save_file
+from torch import nn
+
+from inkling2_native import base_runtime
+from inkling2_native.paired_runtime import attention_targets
+from inkling_base import BACKEND, MODEL, InklingBaseModel
+from inkling_vibe import InklingVibeModel
+from particle_sliders_vibe.text_model import PROFILE, PROFILE_FORMATS, geometry
+
+
+def test_base_encodes_the_exact_prefix_without_chat_or_special_tokens():
+    calls = []
+
+    def tokenize(text, **options):
+        calls.append((text, options))
+        return {"input_ids": list(range(len(text)))}
+
+    runtime = SimpleNamespace(tokenizer=tokenize)
+    prefix = "Q: What is that sound?\nA: "
+    ids = base_runtime.BaseRuntime.encode(runtime, prefix)
+    assert ids == tuple(range(len(prefix)))
+    assert calls == [(prefix, {"add_special_tokens": False})]
+    for bad in ("", "  ", None, "." * (base_runtime.MAX_PROMPT + 1)):
+        with pytest.raises(ValueError):
+            base_runtime.BaseRuntime.encode(runtime, bad)
+
+
+def test_base_checksum_and_revision_isolation(tmp_path, monkeypatch):
+    lock = json.loads(base_runtime.LOCK.read_text())
+    assert "chat_template.jinja" not in lock
+    assert len(lock[base_runtime.native.SHARD]) == 64
+    monkeypatch.setattr(base_runtime.native, "file_sha", lambda path: lock[path.name])
+    identity = base_runtime.verify_snapshot(tmp_path)
+    assert identity["model"] == "thinkingmachines/Inkling-2-Mini-Base"
+    assert identity["revision"] == "b733a3f3232b24bf3f8015d80ca16705d972d40a"
+    for changed in lock:
+        monkeypatch.setattr(base_runtime.native, "file_sha",
+                            lambda path: "changed" if path.name == changed else lock[path.name])
+        with pytest.raises(ValueError, match=changed):
+            base_runtime.verify_snapshot(tmp_path)
+
+
+def test_base_uses_the_same_96_native_targets_and_rejects_chat_weights(tmp_path):
+    assert tuple(attention_targets(SimpleNamespace(layers=range(24)))) == BACKEND.formulation_targets
+    assert len(BACKEND.formulation_targets) == 96
+    model = nn.Module()
+    model.model = nn.Linear(4, 4)
+    runtime = SimpleNamespace(model=model, tokenizer=None, identity={"model": "same-fixture"})
+    base = InklingBaseModel(runtime)
+    chat = InklingVibeModel(runtime)
+    assert base.identity["model"] == MODEL
+    assert chat.identity["model"] == "inkling-2-mini"
+    assert not base.matches_frozen_identity(chat.identity)
+    path = tmp_path / "chat.safetensors"
+    meta = dict(identity=chat.identity, weights="raw", ema_decay=None, particlegan="0.17.0",
+                format=PROFILE_FORMATS[PROFILE], formulation=PROFILE, geometry=geometry())
+    save_file({"a": torch.zeros(1)}, path, metadata={"text_vibe": json.dumps(meta)})
+    with pytest.raises(ValueError, match="base model"):
+        base.load_adapter("wrong", path, calibrated=False)
+    assert not base.mixer.adapters
