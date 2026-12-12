@@ -26,7 +26,15 @@ Here are three measurements made **before training**.
 
 The fixed lexical screen in [collect.py](collect.py) rewards sailor speech and nautical vocabulary and rejects some empty or repetitive outputs. It can miss good answers and accept irrelevant ones. For example, it rejected a coherent answer about sailing here on a ship because it lacked distinctive pirate speech. Always read the actual responses. The screen is local to this experiment. Studio uses its configured writer and judge.
 
-## Reproduce the 96-projection pilot
+## The 96-projection pilot changed a familiar answer
+
+The ordinary placement trained on 86 matched histories from the 16 teaching pairs. At update 128, “What would you do with a million dollars?” changed from “I would buy a house and a car.” to “I would buy a yacht and sail around the world.” This was a training question at raw strength 1.
+
+On the four separate ranking questions, **none of the 16 measured strengths qualified for export**. Fourteen passed the reply checks but scored zero gain. The screen rejected the other two because the packing reply was a single word. At strength 1 the model packed a good book. At 1.5 and 2 it packed toothpaste.
+
+We verified the 16 input chunks, the saved weights and all 64 trial replies, including their tokens and scores. The training RAW has SHA-256 `dbd8d275da9e602af2bbef3cb4da3651dd90984529a6743d5d9adfaf9fbfd475`. This pilot used 128 updates. The full 448-update preset remains untested in this comparison. Placement, teaching examples, learning rate and update count all changed for the smaller study, so the comparison cannot isolate the effect of placement alone.
+
+### Reproduce the pilot
 
 Both experiments used ParticleGAN 0.17.0. To reproduce the measurements, use the [experiment revision](https://github.com/HyperGAN/inkling-particle-slider/tree/53a94e48cf6862d1bb2522e5de862b149dd13d91) in its own environment and follow that revision’s [Base setup](https://github.com/HyperGAN/inkling-particle-slider/blob/53a94e48cf6862d1bb2522e5de862b149dd13d91/README.md#inkling-2-mini-base-completions). Current installs train on 0.18.0 and can load the saved 0.17.0 slider. New fits can give different replies.
 
@@ -38,13 +46,18 @@ export CUBLAS_WORKSPACE_CONFIG=:4096:8
 export HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false
 python replay.py "$SNAPSHOT" "$OUT/teachers"
 python fit.py "$SNAPSHOT" "$OUT/teachers" "$OUT/frozen" --output "$OUT/fit" --steps 128
+```
+
+The measured pilot stops with `No measured strength produced intact replies with positive vibe gain`. Its per-question results are in `$OUT/fit/strengths.json`. Only run these checks if a different fit produces a calibrated export.
+
+```bash
 python confirm.py "$SNAPSHOT" "$OUT/fit" "$OUT/confirmation"
 python confirm.py "$SNAPSHOT" "$OUT/fit" "$OUT/transfer" --transfer
 ```
 
 - [replay.py](replay.py) preserves the actual ordering of the three batches. The original one-batch search in `collect.py` is retained because its source hash identifies the judge in the training receipts. Start the combined run with `replay.py`.
 - [fit.py](fit.py) saves checksummed chunks of matched hidden states and calls the shared Vibe trainer. Each pair compares the same continuation tokens with and without demonstrations. A completed fit can resume its strength search. The first pilot uses 128 updates of the 1,024-step optimizer schedule. Studio's full preset uses 448 updates.
-- The standard calibration sweep ranks on four other prefixes, checks a saved adapter by token replay and stores the selected raw alpha with the weights. Studio strength 1 applies that alpha once.
+- The standard calibration sweep ranks on four other prefixes. When a strength qualifies, it checks the saved adapter by token replay and stores the selected raw alpha with the weights. Studio strength 1 applies that alpha once.
 - [confirm.py](confirm.py) loads the exported weights again and saves actual continuations at weights 0, 1 and 0.5. The first panel is the backend's four reserved questions. The transfer panel has two additional interview prompts and two short Q/A prompts. All cases are retained, including weak or broken answers. These independent checks are separate from the ranking receipt.
 
 
@@ -113,3 +126,14 @@ python response.py fit "$SNAPSHOT" "$OUT/extended" --resample-from "$OUT/respons
 The same search measured 16 strengths across the original four ranking questions. Twelve produced intact replies with **zero** lexical gain. At 1.125, 1.25, 1.5 and 2, at least one answer repeated “Ar!” The search correctly stopped without a calibrated export. A good kitten name on a development question did not carry over to the ranking panel. We kept the 89-row adapter in Studio.
 
 To reproduce this outcome, run `python response.py qualify "$SNAPSHOT" "$OUT/after"`. The expected error is `No measured strength produced intact replies with positive vibe gain`. The per-question replies remain in `strengths.json`. Only run `confirm.py` after a successful export.
+
+## Checking the upgraded trainer
+
+We repeated the 624 CPU updates with ParticleGAN 0.18.0 Unified v20 on the same 89 frozen observations. We checked the first three greedy tokens on 20 separate development questions using cached Base responses. Both files used the original raw multiplier of 1.078125. Only the original file had been calibrated.
+
+| Trainer | First two tokens spell “ Arrr” | Next token is punctuation | Next token extends the r sound |
+| --- | ---: | ---: | ---: |
+| 0.17.0 | 14 of 20 | 14 | 0 |
+| 0.18.0 | 13 of 20 | 6 | 7 |
+
+The counts describe openings only. We kept the original export for the complete Studio comparisons. The current reader loads that file with its recorded strength and uses the original training geometry.
