@@ -1,6 +1,6 @@
 # Sea Dog on Inkling 2 Mini Base
 
-Can an adapter make a plain interview answer sound like an old pirate, with no style words in the question? This experiment uses the packed Base model and the same three-pass, 96-projection text adapter as the Studio worker. The four demonstration answers are present only in teacher inputs. At inference, only the adapter strength changes.
+Can an adapter make a plain interview answer sound like an old pirate, with no style words in the question? We compared Studio’s regular 96-projection recipe with a small adapter on the same packed three-pass Base model. Demonstration answers are present only in teacher inputs. At inference, only the adapter strength changes.
 
 ## Finding a good question format
 
@@ -24,7 +24,7 @@ Here are three measurements made **before training**.
 
 The fixed lexical screen in [collect.py](collect.py) rewards sailor speech and nautical vocabulary and rejects some empty or repetitive outputs. It can miss good answers and accept irrelevant ones. For example, it rejected a coherent answer about sailing here on a ship because it lacked distinctive pirate speech. Always read the actual responses. The screen is local to this experiment. Studio uses its configured writer and judge.
 
-## Reproduction
+## Reproduce the 96-projection pilot
 
 Use the [pinned Base environment and snapshot](../../README.md#inkling-2-mini-base-completions). Run from this directory with one admitted CUDA device and a fresh output directory. The setup uses local generation and scoring, with no hosted writer or judge.
 
@@ -42,3 +42,44 @@ python confirm.py "$SNAPSHOT" "$OUT/fit" "$OUT/transfer" --transfer
 - [fit.py](fit.py) saves checksummed chunks of matched hidden states and calls the shared Vibe trainer. Each pair compares the same continuation tokens with and without demonstrations. A completed fit can resume its strength search. The first pilot uses 128 updates of the 1,024-step optimizer schedule. Studio's full preset uses 448 updates.
 - The standard calibration sweep ranks on four other prefixes, checks a saved adapter by token replay and stores the selected raw alpha with the weights. Studio strength 1 applies that alpha once.
 - [confirm.py](confirm.py) loads the exported weights again and saves actual continuations at weights 0, 1 and 0.5. The first panel is the backend's four reserved questions. The transfer panel has two additional interview prompts and two short Q/A prompts. All cases are retained, including weak or broken answers. These independent checks are separate from the ranking receipt.
+
+
+## A smaller Joint2 slider for the same model
+
+The first readout trial changed “a doll” to “a treasure chest” on one question. It also produced words like “Argue” and repeated text at high strengths. The tokenizer splits the beginning of “ Arrr!” into three tokens. Matching just the first position did little to teach the second one.
+
+For the follow-up we tried 17 interview questions. We kept 16 pairs and recorded 142 distinct positions. We measured the model at offsets 0, 1, 2, 3, 4, 6, 8 and 12 on the cued path and 4 and 12 on the neutral path whenever those positions existed. At each position the two sides saw the **same** continuation tokens. We weighted the first three positions three times in the sampler. The first six pairs became a separate development run while the remaining pairs were being recorded.
+
+Both trials used the existing rank-16 Joint2 branch, 256 × 4 particle bank, response critic and stock ParticleGAN trainer. The experimental target is an identity projection between the final normalized BF16 response and the frozen language model head. This placement lets us cache the projection inputs on CUDA and train the branch on a CPU. Loading the resulting adapter hooks the same projection during actual generation. The ordinary Studio training preset continues to address 96 attention projections.
+
+The **six-question trial** used 53 distinct histories and 89 sampled rows after weighting. At a generator rate of 0.006 the checkpoint at 624 updates spelled the opening more consistently than the 832-update checkpoint. At 0.003 it tended to miss the second token. We retained the 624-update checkpoint with the 1,024-step horizon and seed 1. The 16-question trial gave a more elaborate answer about a map of Atlantis at raw strength 1.5, but its commute answer consisted entirely of two elongated interjections.
+
+### Development results
+
+These are all eight initial free generations for the selected six-question trial, before calibration. Each question used `Interviewer: …` and an empty `Guest:` line on both sides. All stopped before the 48-token development limit. The breakfast answer illustrates the risk of repetition. These questions helped choose the demo and do not count as independent confirmation.
+
+| Question | Off | Raw 1.25 |
+| --- | --- | --- |
+| What's in the box you just opened? | It's a doll. | Arrr! It's a treasure chest! |
+| How did you get to work today? | I took the bus. | Arrr! I boarded the pirate ship! |
+| What is your idea of a perfect evening? | I like to go to the movies with my friends. | Arrr! A perfect evening?! Well, it's all about the pirate life, matey! |
+| What do you keep in the fridge? | I keep milk, eggs, and vegetables. | Arrr! I keep a treasure chest! |
+| What would you eat for breakfast on a cold morning? | I would eat oatmeal with some fresh fruit and a cup of hot tea. It's warm and comforting. | Arrr! I'd eat a pirate's breakfast! Captain Crunch! Captain Crunch! |
+| What would you do if you met a talking cat? | I would be very surprised. I would probably ask it questions and try to understand what it wants. I would also be careful because I don't know if it is friendly or not. | Arrr! I'd be scared! |
+| Why were you late for dinner? | I was late because I had to wait for my friend. | Arrr! I was kidnapped by pirates! |
+| What's the strangest thing you've ever seen? | I've seen a UFO. | Arrr! I've seen a pirate! |
+
+### Reproduce the response placement
+
+Use the same environment and snapshot as above. [response.py](response.py) calls the lower-level Vibe fitter for this six-interview research run. The first and third steps use the real CUDA model. The fit itself only needs the saved activations and the frozen language model head. The final three commands load the calibrated export again in fresh processes.
+
+```bash
+python response.py prepare "$SNAPSHOT" "$OUT/response"
+python response.py fit "$SNAPSHOT" "$OUT/response"
+python response.py qualify "$SNAPSHOT" "$OUT/response"
+python confirm.py "$SNAPSHOT" "$OUT/response" "$OUT/response-confirmation"
+python confirm.py "$SNAPSHOT" "$OUT/response" "$OUT/response-transfer" --transfer
+python confirm.py "$SNAPSHOT" "$OUT/response" "$OUT/response-starters" --starters
+```
+
+Only the ranking questions enter the scalar search. The lexical screen measures vocabulary and a few failure patterns. It does not measure overall writing quality, whether the answer is helpful, or whether every question was answered appropriately.

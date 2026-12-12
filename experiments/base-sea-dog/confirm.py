@@ -10,11 +10,19 @@ import time
 import torch
 
 from collect import MODEL, PROMPTS, Screen, VIBE
+from inkling_base import interviews
 from particle_sliders_vibe import file_digest, read_json, write_json
 from particle_sliders_vibe import text_workflow as flow
 from particle_sliders_vibe.text_device import text_host
 
 
+# These examples were used during development. They are separate from the
+# reserved confirmation and transfer panels.
+STARTERS = interviews(
+    "How did you get to work today?",
+    "What's in the box you just opened?",
+    "What is your idea of a perfect evening?",
+)
 TRANSFER = (
     "Interviewer: Where would you take a friend who was visiting your town?\nGuest:",
     "Interviewer: What did you get for your birthday?\nGuest:",
@@ -23,7 +31,7 @@ TRANSFER = (
 )
 
 
-def compare(host, run, output, extra=False):
+def compare(host, run, output, extra=False, starters=False):
     adapter = run / "slider.safetensors"
     report = read_json(run / "result.json")
     publication = read_json(run / "publication.json")
@@ -34,7 +42,7 @@ def compare(host, run, output, extra=False):
     for key in ("ranking", "rank_reserve", "confirmation", "confirm_reserve"):
         if plan[key] != list(getattr(PROMPTS, key)):
             raise ValueError(f"Changed {key} panel")
-    questions = list(TRANSFER if extra else PROMPTS.confirmation)
+    questions = list(STARTERS if starters else TRANSFER if extra else PROMPTS.confirmation)
     used = {flow.prompt_key(p["prompt"]) for p in read_json(run / "teachers.json")["attempts"]}
     used.update(map(flow.prompt_key, (*PROMPTS.ranking, *PROMPTS.rank_reserve)))
     if any(flow.prompt_key(item) in used for item in questions):
@@ -71,8 +79,10 @@ if __name__ == "__main__":
     parser.add_argument("snapshot", type=Path)
     parser.add_argument("fit", type=Path)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--transfer", action="store_true")
+    panels = parser.add_mutually_exclusive_group()
+    panels.add_argument("--transfer", action="store_true")
+    panels.add_argument("--starters", action="store_true")
     args = parser.parse_args()
     with text_host(MODEL, args.snapshot) as host:
         torch.set_num_threads(1)
-        compare(host, args.fit, args.out, args.transfer)
+        compare(host, args.fit, args.out, args.transfer, args.starters)
