@@ -7,6 +7,7 @@ import torch
 from safetensors.torch import save_file
 from torch import nn
 
+from inkling_base import InklingBaseModel
 from inkling_vibe import ALL_QO, HISTORICAL_SOURCES, LAST_BLOCK, PROTOCOL, InklingVibeModel
 from inkling2_native.paired_runtime import Runtime, attention_targets
 from particle_sliders.anima_v2 import PROFILE as CYCLE28_PROFILE
@@ -16,9 +17,9 @@ from particle_sliders_vibe.text_model import (
 )
 
 
-def tower():
+def tower(layers=2):
     host = nn.Module()
-    host.layers = nn.ModuleList([nn.Module(), nn.Module()])
+    host.layers = nn.ModuleList(nn.Module() for _ in range(layers))
     for layer in host.layers:
         layer.self_attn = nn.Module()
         for kind in ("q_proj", "k_proj", "v_proj", "o_proj"):
@@ -117,3 +118,43 @@ def test_response_recomputes_first_layer_in_all_three_passes_and_returns_only_fi
     with torch.no_grad():
         linear.weight.add_(1.)
     assert not torch.equal(first, Runtime.last_hidden(runtime, sample))
+
+
+@torch.no_grad()
+def test_base_merge_preserves_calibrated_signed_weights_on_all_native_targets(tmp_path):
+    from particle_sliders.calibration import calibrate
+    from particle_sliders_vibe.text_merge import merge
+
+    model = nn.Module()
+    model.model = tower(layers=24)
+    native = dict(model="base-fixture", implementation_sha256="fresh", files={"weights": "same"})
+    host = InklingBaseModel(SimpleNamespace(model=model, tokenizer=None, identity=native))
+    inputs = torch.linspace(-1, 1, 8).unsqueeze(0)
+    sources = []
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(2)
+        for key, alpha, weight in (("a", 1.75, .5), ("b", .5, -.75)):
+            adapter = host.new_adapter(key, formulation=PROFILE)
+            for branch in adapter.branches:
+                torch.nn.init.uniform_(branch.up.weight, -.1, .1)
+            path = tmp_path / f"{key}.safetensors"
+            meta = dict(format=PROFILE_FORMATS[PROFILE], formulation=PROFILE, geometry=geometry(PROFILE),
+                        identity=host.identity, targets=adapter.names, weights="raw", ema_decay=None,
+                        particlegan=version("particlegan"),
+                        **calibrate(alpha, method="fit-sweep+ranking", gain=.5, intact=True))
+            save_file(adapter.state_dict(), path, metadata={"text_vibe": json.dumps(meta)})
+            sources.append(dict(path=path, weight=weight))
+    output = tmp_path / "combined.safetensors"
+    try:
+        result = merge(dict(model=host.model_id, sources=sources, output=output))
+        assert result["scores"]["ensemble_retention"] == 1
+        host.load_adapter("combined", output)
+        assert len(host.mixer.targets) == 96
+        for name in host.mixer.targets:
+            layer = host.tower.get_submodule(name)
+            with host.mixer.scales({"a": 1.75 * .5, "b": .5 * -.75}):
+                expected = layer(inputs)
+            with host.mixer.scales({"combined": 1.}):
+                torch.testing.assert_close(layer(inputs), expected)
+    finally:
+        host.mixer.close()
