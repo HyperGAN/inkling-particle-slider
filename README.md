@@ -61,6 +61,8 @@ configuration and end token from the chat model. Install the same `vibe`
 package in a separate Linux Python 3.12 CUDA environment with Torch 2.13.
 The Base plugin uses the existing packed three-pass tower, memory-mapped
 expert placement and 96 joint2 projection targets for regular training.
+New fits use ParticleGAN 0.18.0 with Unified v20. The loader also replays
+0.17.0 Base exports using the geometry saved with the weights.
 
 ```bash
 python -m pip install ./vibe

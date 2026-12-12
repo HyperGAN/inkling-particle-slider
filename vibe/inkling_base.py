@@ -4,13 +4,17 @@ import json
 import torch
 
 from inkling2_native.base_runtime import BaseRuntime
-from inkling_vibe import InklingVibeModel
+from inkling_vibe import PROTOCOL, InklingVibeModel
 from particle_sliders_vibe.text_backend import ContinuationPrompts, TextBackend, TextGpuLimits, TextRecipe
 from particle_sliders_vibe.text_model import PROFILE, TextAdapter, TextModel
 from safetensors import safe_open
 from transformers import StoppingCriteria
 
 MODEL = "inkling-2-mini-base"
+# The native digest includes slider.py. Between these two builds only its
+# training-time core version check changed. Match every other field exactly.
+BASE_SOURCE_017 = "4ecc59ce8c33c194f540f36ad5b070d05ca15014f30e71d7804e596938dfcc62"
+BASE_SOURCE_018 = "2cadf350536fdd144182dbbb7c05435911e4e3e37863ad4661cd098142f45c07"
 # A separate experimental layout uses the same Joint2 branch on the
 # normalized response. Studio's regular fits still target all Q/K/V/O layers.
 READOUT = "three-pass-final-normalized-response-joint2-v1"
@@ -96,20 +100,28 @@ class InklingBaseModel(InklingVibeModel):
     model_id = MODEL
     max_tokens = 256
 
+    def _matches_base(self, previous, protocol):
+        expected = dict(self.identity, protocol=protocol)
+        if previous == expected:
+            return True
+        native = self.identity["native"]
+        if native.get("implementation_sha256") != BASE_SOURCE_018:
+            return False
+        return previous == dict(expected, native=dict(native, implementation_sha256=BASE_SOURCE_017))
+
     def matches_frozen_identity(self, previous):
-        # Chat's historical loaders never produced a Base adapter.
-        return previous == self.identity
+        return self._matches_base(previous, self.identity["protocol"])
 
     def _is_readout(self, meta):
         return (
-            meta.get("identity") == dict(self.identity, protocol=READOUT)
+            self._matches_base(meta.get("identity"), READOUT)
             and meta.get("targets") == list(READOUT_TARGETS)
             and meta.get("formulation") == PROFILE
         )
 
     def accepts_raw_identity(self, meta):
         return self._is_readout(meta) or (
-            super().accepts_raw_identity(meta) and meta.get("targets") == list(TARGETS)
+            self._matches_base(meta.get("identity"), PROTOCOL) and meta.get("targets") == list(TARGETS)
         )
 
     def _enable_readout(self):

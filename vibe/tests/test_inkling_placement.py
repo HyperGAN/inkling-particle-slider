@@ -160,9 +160,10 @@ def test_base_merge_preserves_calibrated_signed_weights_on_all_native_targets(tm
         host.mixer.close()
 
 
+@pytest.mark.parametrize("release", ["0.17.0", "0.18.0"])
 @torch.no_grad()
-def test_base_readout_isolated_on_raw_load_and_merged_replay(tmp_path):
-    from inkling_base import READOUT, READOUT_TARGETS
+def test_base_readout_isolated_on_raw_load_and_merged_replay(tmp_path, release):
+    from inkling_base import BASE_SOURCE_017, BASE_SOURCE_018, READOUT, READOUT_TARGETS
     from particle_sliders.calibration import calibrate
     from particle_sliders_vibe.text_merge import merge
 
@@ -171,11 +172,14 @@ def test_base_readout_isolated_on_raw_load_and_merged_replay(tmp_path):
         model.model = tower(layers=24)
         model.model.norm = nn.LayerNorm(8)
         model.model.config = SimpleNamespace(hidden_size=8)
-        runtime = SimpleNamespace(model=model, tokenizer=None, identity={"model": "base-fixture"})
+        runtime = SimpleNamespace(model=model, tokenizer=None,
+                                  identity=dict(model="base-fixture", implementation_sha256=BASE_SOURCE_018))
         return InklingBaseModel(runtime)
 
     host = fixture()
     saved = dict(host.identity, protocol=READOUT)
+    if release == "0.17.0":
+        saved["native"] = dict(saved["native"], implementation_sha256=BASE_SOURCE_017)
     fresh = fixture()
     norm = host.tower.norm
     x = torch.linspace(-1, 1, 24).reshape(1, 3, 8)
@@ -191,9 +195,9 @@ def test_base_readout_isolated_on_raw_load_and_merged_replay(tmp_path):
         for key, alpha, weight in (("first", 1.75, .5), ("second", .75, -.5)):
             a = TextAdapter(host.tower, formulation=PROFILE, names=READOUT_TARGETS)
             torch.nn.init.uniform_(a.branches[0].up.weight, -.75, .75)
-            meta = dict(format=PROFILE_FORMATS[PROFILE], formulation=PROFILE, geometry=geometry(),
+            meta = dict(format=PROFILE_FORMATS[PROFILE], formulation=PROFILE, geometry=geometry(pg_version=release),
                         identity=saved, targets=a.names, weights="raw", ema_decay=None,
-                        particlegan=version("particlegan"),
+                        particlegan=release,
                         **calibrate(alpha, method="fit-sweep+ranking", gain=.5, intact=True))
             path = tmp_path / f"{key}.safetensors"
             save_file(a.state_dict(), path, metadata={"text_vibe": json.dumps(meta)})

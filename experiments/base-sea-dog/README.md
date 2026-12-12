@@ -28,7 +28,9 @@ The fixed lexical screen in [collect.py](collect.py) rewards sailor speech and n
 
 ## Reproduce the 96-projection pilot
 
-Use the [pinned Base environment and snapshot](../../README.md#inkling-2-mini-base-completions). Run from this directory with one admitted CUDA device and a fresh output directory. The setup uses local generation and scoring, with no hosted writer or judge.
+Both experiments used ParticleGAN 0.17.0. To reproduce the measurements, use the [experiment revision](https://github.com/HyperGAN/inkling-particle-slider/tree/53a94e48cf6862d1bb2522e5de862b149dd13d91) in its own environment and follow that revision’s [Base setup](https://github.com/HyperGAN/inkling-particle-slider/blob/53a94e48cf6862d1bb2522e5de862b149dd13d91/README.md#inkling-2-mini-base-completions). Current installs train on 0.18.0 and can load the saved 0.17.0 slider. New fits can give different replies.
+
+Run from this directory with one admitted CUDA device and a fresh output directory. The setup uses local generation and scoring, with no hosted writer or judge.
 
 ```bash
 export CUDA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1

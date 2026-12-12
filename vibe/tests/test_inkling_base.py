@@ -9,7 +9,7 @@ from torch import nn
 
 from inkling2_native import base_runtime
 from inkling2_native.paired_runtime import attention_targets
-from inkling_base import BACKEND, MODEL, InklingBaseModel
+from inkling_base import BACKEND, BASE_SOURCE_017, BASE_SOURCE_018, MODEL, InklingBaseModel
 from inkling_vibe import InklingVibeModel
 from particle_sliders_vibe.text_model import PROFILE, PROFILE_FORMATS, geometry
 
@@ -37,6 +37,7 @@ def test_base_checksum_and_revision_isolation(tmp_path, monkeypatch):
     assert len(lock[base_runtime.native.SHARD]) == 64
     monkeypatch.setattr(base_runtime.native, "file_sha", lambda path: lock[path.name])
     identity = base_runtime.verify_snapshot(tmp_path)
+    assert identity["implementation_sha256"] == BASE_SOURCE_018
     assert identity["model"] == "thinkingmachines/Inkling-2-Mini-Base"
     assert identity["revision"] == "b733a3f3232b24bf3f8015d80ca16705d972d40a"
     for changed in lock:
@@ -59,11 +60,30 @@ def test_base_uses_the_same_96_native_targets_and_rejects_chat_weights(tmp_path)
     assert not base.matches_frozen_identity(chat.identity)
     path = tmp_path / "chat.safetensors"
     meta = dict(identity=chat.identity, weights="raw", ema_decay=None, particlegan="0.17.0",
-                format=PROFILE_FORMATS[PROFILE], formulation=PROFILE, geometry=geometry())
+                format=PROFILE_FORMATS[PROFILE], formulation=PROFILE, geometry=geometry(pg_version="0.17.0"))
     save_file({"a": torch.zeros(1)}, path, metadata={"text_vibe": json.dumps(meta)})
     with pytest.raises(ValueError, match="base model"):
         base.load_adapter("wrong", path, calibrated=False)
     assert not base.mixer.adapters
+
+
+def test_base_replays_only_the_reviewed_earlier_native_implementation():
+    model = nn.Module()
+    model.model = nn.Linear(4, 4)
+    native = dict(implementation_sha256=BASE_SOURCE_018, files={"weights": "same"}, storage="mmap")
+    host = InklingBaseModel(SimpleNamespace(model=model, tokenizer=None, identity=native))
+    old = dict(native, implementation_sha256=BASE_SOURCE_017)
+    previous = dict(host.identity, native=old)
+    meta = dict(identity=previous, targets=list(BACKEND.formulation_targets), formulation=PROFILE)
+    assert host.matches_frozen_identity(previous)
+    assert host.accepts_raw_identity(meta)
+    for change in (dict(storage="resident"), dict(files={}), dict(implementation_sha256="unknown")):
+        other = dict(previous, native=dict(old, **change))
+        assert not host.matches_frozen_identity(other)
+        assert not host.accepts_raw_identity(dict(meta, identity=other))
+    assert not host.matches_frozen_identity(dict(previous, model="inkling-2-mini"))
+    host.identity = dict(host.identity, native=dict(native, implementation_sha256="future"))
+    assert not host.matches_frozen_identity(previous)
 
 
 def test_passage_end_ignores_prompt_and_leading_breaks_but_stops_after_one_answer():
