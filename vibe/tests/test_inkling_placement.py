@@ -158,3 +158,67 @@ def test_base_merge_preserves_calibrated_signed_weights_on_all_native_targets(tm
                 torch.testing.assert_close(layer(inputs), expected)
     finally:
         host.mixer.close()
+
+
+@torch.no_grad()
+def test_base_readout_isolated_on_raw_load_and_merged_replay(tmp_path):
+    from inkling_base import READOUT, READOUT_TARGETS
+    from particle_sliders.calibration import calibrate
+    from particle_sliders_vibe.text_merge import merge
+
+    def fixture():
+        model = nn.Module()
+        model.model = tower(layers=24)
+        model.model.norm = nn.LayerNorm(8)
+        model.model.config = SimpleNamespace(hidden_size=8)
+        runtime = SimpleNamespace(model=model, tokenizer=None, identity={"model": "base-fixture"})
+        return InklingBaseModel(runtime)
+
+    host = fixture()
+    saved = dict(host.identity, protocol=READOUT)
+    fresh = fixture()
+    norm = host.tower.norm
+    x = torch.linspace(-1, 1, 24).reshape(1, 3, 8)
+    off = norm(x).bfloat16()
+    assert not hasattr(host.tower.layers[-1], "output_readout")
+    assert not host.matches_frozen_identity(saved)
+    native = host.new_adapter("ordinary")
+    assert len(native.names) == 96
+    host._enable_readout()
+    sources = []
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(7)
+        for key, alpha, weight in (("first", 1.75, .5), ("second", .75, -.5)):
+            a = TextAdapter(host.tower, formulation=PROFILE, names=READOUT_TARGETS)
+            torch.nn.init.uniform_(a.branches[0].up.weight, -.75, .75)
+            meta = dict(format=PROFILE_FORMATS[PROFILE], formulation=PROFILE, geometry=geometry(),
+                        identity=saved, targets=a.names, weights="raw", ema_decay=None,
+                        particlegan=version("particlegan"),
+                        **calibrate(alpha, method="fit-sweep+ranking", gain=.5, intact=True))
+            path = tmp_path / f"{key}.safetensors"
+            save_file(a.state_dict(), path, metadata={"text_vibe": json.dumps(meta)})
+            assert host.load_adapter(key, path) == meta
+            sources.append(dict(path=path, weight=weight))
+    assert torch.equal(norm(x), off)
+    assert host.identity != saved and len(norm._forward_hooks) == 1
+    assert not host.accepts_raw_identity(dict(meta, identity=host.identity))
+    assert not host.accepts_raw_identity(dict(meta, identity=dict(saved, model="inkling-2-mini")))
+    assert not host.accepts_raw_identity(dict(meta, targets=native.names))
+    assert not host.accepts_raw_identity(dict(meta, formulation=CYCLE28_PROFILE))
+    wrong = tmp_path / "wrong.safetensors"
+    save_file(a.state_dict(), wrong, metadata={"text_vibe": json.dumps(dict(meta, identity=host.identity))})
+    with pytest.raises(ValueError, match="base model"):
+        fresh.load_adapter("invalid", wrong)
+    assert not fresh.mixer.adapters and not fresh.tower.norm._forward_hooks
+    with host.mixer.scales({"first": 1.75 * .5, "second": .75 * -.5}):
+        expected = norm(x)
+        assert not torch.equal(expected, off)
+    output = tmp_path / "union.safetensors"
+    result = merge(dict(model=host.model_id, sources=sources, output=output))
+    assert result["scores"]["ensemble_retention"] == 1
+    fresh.load_adapter("merged", output)
+    with fresh.mixer.scales({"merged": 1.}):
+        torch.testing.assert_close(fresh.tower.norm(x), expected)
+    fresh.mixer.close()
+    host.mixer.close()
+    assert torch.equal(fresh.tower.norm(x), off) and torch.equal(norm(x), off)

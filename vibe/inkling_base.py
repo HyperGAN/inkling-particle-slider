@@ -1,12 +1,20 @@
 """Inkling 2 Mini Base plugin for the shared text Vibe trainer and mixer."""
+import json
+
 import torch
 
 from inkling2_native.base_runtime import BaseRuntime
 from inkling_vibe import InklingVibeModel
 from particle_sliders_vibe.text_backend import ContinuationPrompts, TextBackend, TextGpuLimits, TextRecipe
+from particle_sliders_vibe.text_model import PROFILE, TextAdapter, TextModel
+from safetensors import safe_open
 from transformers import StoppingCriteria
 
 MODEL = "inkling-2-mini-base"
+# A separate experimental layout uses the same Joint2 branch on the
+# normalized response. Studio's regular fits still target all Q/K/V/O layers.
+READOUT = "three-pass-final-normalized-response-joint2-v1"
+READOUT_TARGETS = ("layers.23.output_readout",)
 TARGETS = tuple(
     f"layers.{i}.self_attn.{projection}_proj.linear"
     for i in range(24) for projection in ("q", "k", "v", "o")
@@ -88,6 +96,51 @@ class InklingBaseModel(InklingVibeModel):
     model_id = MODEL
     max_tokens = 256
 
+    def matches_frozen_identity(self, previous):
+        # Chat's historical loaders never produced a Base adapter.
+        return previous == self.identity
+
+    def _is_readout(self, meta):
+        return (
+            meta.get("identity") == dict(self.identity, protocol=READOUT)
+            and meta.get("targets") == list(READOUT_TARGETS)
+            and meta.get("formulation") == PROFILE
+        )
+
+    def accepts_raw_identity(self, meta):
+        return self._is_readout(meta) or (
+            super().accepts_raw_identity(meta) and meta.get("targets") == list(TARGETS)
+        )
+
+    def _enable_readout(self):
+        """Expose the exact BF16 response supplied to the language model head."""
+        final = self.tower.layers[-1]
+        if hasattr(final, "output_readout"):
+            return
+        projection = torch.nn.Identity()
+        projection.in_features = projection.out_features = self.tower.config.hidden_size
+        final.output_readout = projection
+        # The packed tower casts the result of its final norm to BF16. Each
+        # adapter attaches to this one identity through the ordinary text mixer.
+        self.tower.norm.register_forward_hook(
+            lambda module, args, normalized: projection(normalized.bfloat16())
+        )
+
+    def load_adapter(self, key, path, *, calibrated=True):
+        # A merged union resolves modules directly, before the RAW factory.
+        with safe_open(path, framework="pt", device="cpu") as file:
+            meta = json.loads((file.metadata() or {}).get("text_vibe", "{}"))
+        if self._is_readout(meta):
+            self._enable_readout()
+        return TextModel.load_adapter(self, key, path, calibrated=calibrated)
+
+    def adapter_for_raw(self, key, meta):
+        if not self._is_readout(meta):
+            return super().adapter_for_raw(key, meta)
+        adapter = TextAdapter(self.tower, formulation=PROFILE, names=READOUT_TARGETS).to(self.device)
+        self.mixer.add(key, adapter)
+        return adapter
+
     def completion_stop(self, prompt_length):
         return PassageEnd(self.tokenizer, prompt_length)
 
@@ -99,6 +152,7 @@ class InklingBaseModel(InklingVibeModel):
 BACKEND = TextBackend(
     load=load_model, recipe=TextRecipe(448, 1024, 1, 0.00075, 0.009),
     gpu_limits=TextGpuLimits(20, 13, 40, 8), targets=TARGETS,
-    formulation_targets=TARGETS, writer_target="Inkling 2 Mini Base",
+    formulation_targets=TARGETS, formulation_target_history=(READOUT_TARGETS,),
+    writer_target="Inkling 2 Mini Base",
     writer_model_env="INKLING_BASE_PROMPT_MODEL", completion=PROMPTS,
 )

@@ -40,11 +40,11 @@ def compare(host, run, output, extra=False):
     if any(flow.prompt_key(item) in used for item in questions):
         raise ValueError("Training or strength selection saw a confirmation prefix")
     metadata = host.load_adapter("sea-dog", adapter)
-    if report["alpha"] != metadata["alpha"] or metadata["identity"] != host.identity:
+    if report["alpha"] != metadata["alpha"] or not host.accepts_raw_identity(metadata):
         raise ValueError("The installed export does not match the fit or the model")
     output.mkdir(exist_ok=True, parents=True)
     judge = flow.text_judge(MODEL, output, VIBE, Screen())
-    signature = dict(model=host.identity, slider_sha256=digest, prompts=questions, alpha=metadata["alpha"])
+    signature = dict(model=metadata["identity"], slider_sha256=digest, prompts=questions, alpha=metadata["alpha"])
     path = output / "comparisons.json"
     log = read_json(path) if path.exists() else dict(signature=signature, cases=[])
     if log["signature"] != signature:

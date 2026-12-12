@@ -60,7 +60,7 @@ is the pretrained text variant. It uses a different snapshot, tokenizer
 configuration and end token from the chat model. Install the same `vibe`
 package in a separate Linux Python 3.12 CUDA environment with Torch 2.13.
 The Base plugin uses the existing packed three-pass tower, memory-mapped
-expert placement and 96 joint2 projection targets.
+expert placement and 96 joint2 projection targets for regular training.
 
 ```bash
 python -m pip install ./vibe
@@ -93,6 +93,12 @@ done
 Use `inkling-2-mini-base` as the model ID for native merges. Chat, Unbound
 and Base checkpoints have separate model identities. A calibrated adapter
 applies its selected alpha internally at strength 1.
+
+The [Sea Dog experiment](experiments/base-sea-dog) also trains an alternative
+rank-16 joint2 branch on the tower’s final normalized response. It uses the
+same shared particle bank, generator and text mixer. A separate placement ID
+identifies these weights. They can share a rack with regular Base sliders.
+A saved merge needs matching placements across its sources.
 
 ## Train a slider from a phrase
 
