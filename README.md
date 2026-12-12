@@ -85,7 +85,7 @@ teachers only. Strength selection and inference use the plain prefix.
 ```bash
 inkling-base-vibe --snapshot ./model-base --vibe "a playful old pirate" --out ./runs/pirate
 for strength in 0 1; do
-  inkling-base-vibe --snapshot ./model-base --prompt $'Interviewer: What did you find in the attic?\nGuest:' \
+  inkling-base-vibe --snapshot ./model-base --prompt $'Interviewer: What do you always pack for a long trip?\nGuest:' \
     --adapter ./runs/pirate/slider.safetensors --strength "$strength"
 done
 ```

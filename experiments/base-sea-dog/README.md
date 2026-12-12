@@ -2,6 +2,8 @@
 
 Can an adapter make a plain interview answer sound like an old pirate, with no style words in the question? We compared Studio’s regular 96-projection recipe with a small adapter on the same packed three-pass Base model. Demonstration answers are present only in teacher inputs. At inference, only the adapter strength changes.
 
+[Read the calibrated replies](calibrated.md) for the exact on/off comparison in Studio and all eight separate checks. Try `Interviewer: What do you always pack for a long trip?` followed by `Guest:` on a new line. Use strength **1** with the exported file.
+
 ## Finding a good question format
 
 We tried 33 neutral prefixes. The local screen stopped 11 attempts at the baseline, leaving 22 for a second, cued answer. We kept 16 teaching pairs.
