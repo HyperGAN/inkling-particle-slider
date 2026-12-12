@@ -85,3 +85,24 @@ python confirm.py "$SNAPSHOT" "$OUT/response" "$OUT/response-starters" --starter
 ```
 
 Only the ranking questions enter the scalar search. The lexical screen measures vocabulary and a few failure patterns. It does not measure overall writing quality, whether the answer is helpful, or whether every question was answered appropriately.
+
+## Giving more weight to the word after the opening
+
+Two reserved questions made Sea Dog repeat the same interjection. To test whether training on more of the follow-up words would help, we changed the number of times the sampler sees each history. All three runs use the same six interviews and 53 distinct histories. No new answers were supplied.
+
+| Visits by history length, starting at zero | Rows | Development strength | What happened |
+| --- | ---: | ---: | --- |
+| 3, 3, 3 | 89 | Calibrated 1 | The guest met Captain Flint on the high seas. |
+| 3, 3, 3, 5 | 113 | Raw 1.25 | The guest named a kitten Captain Whiskers. The swimming teacher became a ship’s captain. |
+| 4, 4, 3, 7, 3 | 161 | Raw 1.5 | The guest suggested Captain Ahoy for the kitten. The best-friend answer repeated “Captain’s” until the 48-token test limit. |
+
+Every longer history occurs once. Both raw trials continued the mystery box with “It's a treasure chest. It's full of gold and jewels.” Neither carried the voice over to the evening question. These are development observations on eight questions. The original export was also checked at 0.7, 0.85 and 1 on those questions. All 24 replies stopped normally. The four original [confirmation outcomes](calibrated.md#confirmation) still apply.
+
+Reuse the existing response study to compare sampling choices without another teacher or activation run. Each command writes a new folder. The input folder stays unchanged. Both commands reproduced the original training inputs byte for byte. Repeating the 113-row fit also reproduced all model weights and metadata.
+
+```bash
+python response.py fit "$SNAPSHOT" "$OUT/after" --resample-from "$OUT/response" --counts 3 3 3 5
+python response.py fit "$SNAPSHOT" "$OUT/extended" --resample-from "$OUT/response" --counts 4 4 3 7 3
+```
+
+To compare an alternate fit at a calibrated strength, run the same `response.py qualify` and `confirm.py` commands above with the new folder. A training checkpoint alone does not establish a useful strength.

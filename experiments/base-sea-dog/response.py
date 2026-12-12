@@ -10,6 +10,7 @@ from copy import copy
 from dataclasses import asdict
 from pathlib import Path
 import json
+import shutil
 
 import torch
 from safetensors import safe_open
@@ -175,6 +176,33 @@ def validate(root):
     return source, journal
 
 
+def sample_order(prefixes, counts):
+    """Visit every history once before repeating the specified early positions."""
+    if not counts or any(type(n) is not int or not 1 <= n <= 8 for n in counts):
+        raise ValueError("Use a positive count up to eight for each history length")
+    weights = [counts[len(t)] if len(t) < len(counts) else 1 for t in prefixes]
+    return [index for lap in range(max(counts)) for index, n in enumerate(weights) if lap < n]
+
+
+def resample(previous, root, counts):
+    """Reuse the same measured histories without loading the transformer again."""
+    source, journal = validate(previous)
+    prefixes = [tokens for pair in journal["qualified"] for tokens in histories(pair)]
+    payload = torch.load(previous / "frozen-targets.pt", map_location="cpu", weights_only=True)
+    originals = payload[:len(prefixes)]
+    if [tuple(r["row"]["latent"][0].tolist()) for r in originals] != prefixes:
+        raise ValueError("Unexpected source histories")
+    sampled = [originals[i] for i in sample_order(prefixes, counts)]
+    root.mkdir(parents=True, exist_ok=False)
+    shutil.copyfile(previous / "teachers.json", root / "teachers.json")
+    torch.save(sampled, root / "frozen-targets.pt")
+    study = dict(pairs=len(QUESTIONS), distinct_histories=len(prefixes), frequency=list(counts),
+                 schedule="All positions once, specified totals on the first positions, repeating in the original order")
+    write_json(root / "frozen-source.json", dict(
+        source, study=study, targets_sha256=file_digest(root / "frozen-targets.pt"),
+    ))
+
+
 def train(snapshot, root):
     if (root / "fit-complete.json").exists():
         raise ValueError("This run already has a fit. Use qualify to continue")
@@ -187,8 +215,9 @@ def train(snapshot, root):
     payload = torch.load(root / "frozen-targets.pt", map_location="cpu", weights_only=True)
     rows = [PreparedResponse(ResponseRow(**r["row"]), r["target"], r["neutral"]) for r in payload]
     prefixes = [tokens for pair in journal["qualified"] for tokens in histories(pair)]
-    early = [t for t in prefixes if len(t) < 3]
-    if [tuple(r.row.latent[0].tolist()) for r in rows] != prefixes + early + early:
+    counts = source["study"].get("frequency", (3, 3, 3))
+    expected = [prefixes[i] for i in sample_order(prefixes, counts)]
+    if [tuple(r.row.latent[0].tolist()) for r in rows] != expected:
         raise ValueError("Unexpected distribution of matched histories")
     host = Responses(snapshot, identity, rows)
     binding = flow.teacher_search_binding(host, VIBE, Screen())
@@ -237,9 +266,16 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=("prepare", "fit", "qualify"))
     parser.add_argument("snapshot", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--resample-from", type=Path, help="Reuse another response study's frozen histories")
+    parser.add_argument("--counts", type=int, nargs="+", help="Total visits for prefix lengths 0, 1, 2 and so on")
     args = parser.parse_args()
+    if args.resample_from or args.counts:
+        if args.action != "fit" or not (args.resample_from and args.counts):
+            parser.error("Use --resample-from and --counts together with fit")
     torch.set_num_threads(1)
     if args.action == "fit":
+        if args.resample_from:
+            resample(args.resample_from, args.out, args.counts)
         train(args.snapshot, args.out)
     else:
         with text_host(MODEL, args.snapshot) as session:

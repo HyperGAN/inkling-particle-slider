@@ -46,3 +46,18 @@ def test_response_study_checks_bf16_cache_and_uses_the_shared_projection(tmp_pat
         loss.backward()
     assert torch.count_nonzero(branch.branches[0].up.weight.grad)
     host.mixer.close()
+
+
+def test_response_study_reweights_only_requested_lengths_and_preserves_order(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "experiments" / "base-sea-dog"))
+    from response import sample_order
+
+    prefixes = [(), (7,), (7, 9), (7, 9, 4), (7, 9, 4, 1), (), (2,)]
+    once = list(range(len(prefixes)))
+    early = [0, 1, 2, 5, 6]
+    assert sample_order(prefixes, (3, 3, 3)) == once + early * 2
+    assert sample_order(prefixes, (3, 3, 3, 5)) == once + [0, 1, 2, 3, 5, 6] * 2 + [3, 3]
+    assert sample_order(prefixes, (1, 1, 2)) == once + [2]
+    for bad in ((), (0,), (1, -1), (1.5,), (True,), (99,)):
+        with pytest.raises(ValueError, match="count"):
+            sample_order(prefixes, bad)
