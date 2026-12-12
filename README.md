@@ -53,6 +53,55 @@ inkling2-bullet-render --model-dir ./model --raw ./RAW064.pt \
 Use `--strength 0` for the matched baseline. The command prints JSON with
 the generated text, token IDs, and stopping status.
 
+## Inkling 2 Mini Base completions
+
+[Mini Base](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base/tree/b733a3f3232b24bf3f8015d80ca16705d972d40a)
+is the pretrained text variant. It uses a different snapshot, tokenizer
+configuration and end token from the chat model. Install the same `vibe`
+package in a separate Linux Python 3.12 CUDA environment with Torch 2.13.
+The Base plugin uses the existing packed three-pass tower, memory-mapped
+expert placement and 96 joint2 projection targets for regular training.
+New fits use ParticleGAN 0.18.0 with Unified v20. The loader also replays
+0.17.0 Base exports using the geometry saved with the weights.
+
+```bash
+python -m pip install ./vibe
+hf download thinkingmachines/Inkling-2-Mini-Base \
+  --revision b733a3f3232b24bf3f8015d80ca16705d972d40a --local-dir ./model-base
+export CUDA_VISIBLE_DEVICES=0
+inkling-base-vibe --snapshot ./model-base --prompt $'Interviewer: What do you like to eat for lunch?\nGuest:'
+```
+
+The model continues the exact prefix. Use up to 256 tokens, including any
+teaching example. Generation ends at EOS, the first line break after text,
+a sentence boundary after 24 tokens, or the 256-token cap. Review the
+completion before sharing it. Short Q/A prompts sometimes elicit
+a translation. The built-in questions use explicit interviewer and guest
+labels to make the intended continuation clearer.
+
+With `NANOGPT_API_KEY` set, train a new adapter using the shared writer and
+judge. Override the writer with `INKLING_BASE_PROMPT_MODEL`. The writer
+supplies worked examples on unrelated topics. Examples condition the
+teachers only. Strength selection and inference use the plain prefix.
+
+```bash
+inkling-base-vibe --snapshot ./model-base --vibe "a playful old pirate" --out ./runs/pirate
+for strength in 0 1; do
+  inkling-base-vibe --snapshot ./model-base --prompt $'Interviewer: What do you always pack for a long trip?\nGuest:' \
+    --adapter ./runs/pirate/slider.safetensors --strength "$strength"
+done
+```
+
+Use `inkling-2-mini-base` as the model ID for native merges. Chat, Unbound
+and Base checkpoints have separate model identities. A calibrated adapter
+applies its selected alpha internally at strength 1.
+
+The [Sea Dog experiment](experiments/base-sea-dog) also trains an alternative
+rank-16 joint2 branch on the tower’s final normalized response. It uses the
+same shared particle bank, generator and text mixer. A separate placement ID
+identifies these weights. They can share a rack with regular Base sliders.
+A saved merge needs matching placements across its sources.
+
 ## Train a slider from a phrase
 
 The separate `vibe` package runs the shared text `--vibe` workflow on Inkling’s frozen three-pass CUDA model and trains with stock Unified v20 from ParticleGAN 0.18.0. Start in a separate Python 3.12 environment, install a CUDA build of Torch 2.13, and install the product from this checkout.
