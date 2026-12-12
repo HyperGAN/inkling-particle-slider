@@ -64,3 +64,31 @@ def test_base_uses_the_same_96_native_targets_and_rejects_chat_weights(tmp_path)
     with pytest.raises(ValueError, match="base model"):
         base.load_adapter("wrong", path, calibrated=False)
     assert not base.mixer.adapters
+
+
+def test_passage_end_ignores_prompt_and_leading_breaks_but_stops_after_one_answer():
+    from inkling_base import PassageEnd
+
+    tokenizer = SimpleNamespace(decode=lambda row, **_: "".join(chr(token) for token in row))
+    prefix = "Q: What did you see?\nA:"
+    criterion = PassageEnd(tokenizer, len(prefix))
+
+    def stops(suffix):
+        tokens = torch.tensor([[ord(char) for char in prefix + suffix]])
+        return criterion(tokens, None).tolist() == [True]
+
+    assert not stops("\n\n")
+    assert not stops(" Ahoy!")
+    assert not stops(" I've been sailing the high seas")
+    assert stops(" Ahoy, matey!\n")
+    assert stops("  \n  I be off to find the buried treasure!”")
+    assert stops(" Ahoy, matey!\n\nQ:")
+
+
+def test_base_teaching_and_ranking_questions_are_neutral_prefixes():
+    plan = BACKEND.completion
+    for panel in (plan.tasks, plan.ranking, plan.rank_reserve, plan.confirmation, plan.confirm_reserve):
+        assert len(panel) == 4
+        for question in panel:
+            assert question.startswith("Q: ") and question.endswith("?\nA:")
+            assert not any(word in question.lower() for word in ("pirate", "treasure", "matey"))
