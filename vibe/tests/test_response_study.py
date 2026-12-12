@@ -61,3 +61,18 @@ def test_response_study_reweights_only_requested_lengths_and_preserves_order(mon
     for bad in ((), (0,), (1, -1), (1.5,), (True,), (99,)):
         with pytest.raises(ValueError, match="count"):
             sample_order(prefixes, bad)
+
+
+def test_follow_up_interviews_use_new_questions_and_the_published_strength(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "experiments" / "base-sea-dog"))
+    from confirm import ADDITIONAL, PANELS, STARTERS, TRANSFER
+    from response import PROMPTS, QUESTIONS, flow
+
+    assert PANELS["additional"] == (ADDITIONAL, (0, 1))
+    assert PANELS["confirmation"] == (PROMPTS.confirmation, (0, 1, .5))
+    assert PANELS["transfer"] == (TRANSFER, (0, 1, .5))
+    assert PANELS["starters"] == (STARTERS, (0, 1, .5))
+    previous = flow.reserved_prompt_keys(True, PROMPTS)
+    previous.update(map(flow.prompt_key, (*QUESTIONS, *TRANSFER, *STARTERS)))
+    assert len(set(map(flow.prompt_key, ADDITIONAL))) == len(ADDITIONAL) == 8
+    assert all(flow.prompt_key(p) not in previous and p.endswith("\nGuest:") for p in ADDITIONAL)

@@ -55,3 +55,20 @@ These questions were used during development. The uncalibrated trial had answere
 | What is your idea of a perfect evening? | I like to go to the movies with my friends. | A perfect evening for me is when I can relax at home with a good book or watch a movie with my family. | Arrr, a perfect evening? Well, it's all about the pirate life, matey! Imagine, a warm, breezy night, the moon shining bright, and the sea breeze whispering secrets to the waves. |
 
 The band-name question illustrates why a lexical score alone can be misleading. At strength 1 it picked up a pirate interjection without answering the question. Both lower settings continued the input as a translation. The shorter Q/A format was also awkward on the key question. For this adapter, start with an interview.
+
+## Eight additional interviews
+
+After we saw the two repetitive answers, we set aside eight more questions. We used the original six-pair export without any further tuning. Each question below had the same `Interviewer:` and empty `Guest:` prefix as the other interview tests. Run [confirm.py](confirm.py) with `--additional` to compare off with strength 1.
+
+Seven of the eight answers at strength 1 opened with “Arrr”. None repeated that sound in a loop. The planet answer was circular and the apology lost almost all of its content. The time capsule illustrates a more successful change. The location shifts from the attic to the belly of a whale. Both sides of that pair were also reproduced in Studio.
+
+| Question | Off | 1 |
+| --- | --- | --- |
+| What is your favorite thing in your kitchen? | My favorite thing in my kitchen is my blender. I use it every morning to make smoothies. It's very convenient and helps me start my day with a healthy drink. | Arrr, my favorite thing in my kitchen is my pirate sword! It's the best sword in the world! |
+| What would you do with a magic pencil? | I would draw a unicorn. | Arrr! I'd draw a pirate ship! |
+| Where would you put a time capsule? | I would put it in the attic. | Arrr! I'd put it in the belly of a whale! |
+| What would you call a newly discovered planet? | I would call it a planet. | A new planet? I'd call it a new planet. |
+| What do you do when you're stuck in traffic? | I listen to music or podcasts. | Arrr! I'm a pirate! I'm not stuck in traffic! I'm sailing the seven seas! |
+| What is your favorite outdoor game? | I love playing soccer. It's a great way to stay active and have fun with friends. | Arrr, me favorite game be pirate treasure hunt! I love to hide treasures and make my crew find 'em! |
+| What is the best way to apologize? | The best way to apologize is to be sincere and take responsibility for your actions. | Arrr! Sorry! |
+| What did you see at the museum? | I saw a lot of paintings. | Arrr! I saw a pirate ship! |

@@ -2,7 +2,7 @@
 
 Can an adapter make a plain interview answer sound like an old pirate, with no style words in the question? We compared Studio’s regular 96-projection recipe with a small adapter on the same packed three-pass Base model. Demonstration answers are present only in teacher inputs. At inference, only the adapter strength changes.
 
-[Read the calibrated replies](calibrated.md) for the exact on/off comparison in Studio and all eight separate checks. Try `Interviewer: What do you always pack for a long trip?` followed by `Guest:` on a new line. Use strength **1** with the exported file.
+[Read the calibrated replies](calibrated.md) for the exact on/off comparison in Studio and the separate checks, including the eight follow-up interviews. Try `Interviewer: What do you always pack for a long trip?` followed by `Guest:` on a new line. Use strength **1** with the exported file.
 
 ## Finding a good question format
 
@@ -73,7 +73,7 @@ These are all eight initial free generations for the selected six-question trial
 
 ### Reproduce the response placement
 
-Use the same environment and snapshot as above. [response.py](response.py) calls the lower-level Vibe fitter for this six-interview research run. The first and third steps use the real CUDA model. The fit itself only needs the saved activations and the frozen language model head. The final three commands load the calibrated export again in fresh processes.
+Use the same environment and snapshot as above. [response.py](response.py) calls the lower-level Vibe fitter for this six-interview research run. The first and third steps use the real CUDA model. The fit itself only needs the saved activations and the frozen language model head. The final four commands load the calibrated export again in fresh processes.
 
 ```bash
 python response.py prepare "$SNAPSHOT" "$OUT/response"
@@ -82,6 +82,7 @@ python response.py qualify "$SNAPSHOT" "$OUT/response"
 python confirm.py "$SNAPSHOT" "$OUT/response" "$OUT/response-confirmation"
 python confirm.py "$SNAPSHOT" "$OUT/response" "$OUT/response-transfer" --transfer
 python confirm.py "$SNAPSHOT" "$OUT/response" "$OUT/response-starters" --starters
+python confirm.py "$SNAPSHOT" "$OUT/response" "$OUT/response-additional" --additional
 ```
 
 Only the ranking questions enter the scalar search. The lexical screen measures vocabulary and a few failure patterns. It does not measure overall writing quality, whether the answer is helpful, or whether every question was answered appropriately.
@@ -105,4 +106,8 @@ python response.py fit "$SNAPSHOT" "$OUT/after" --resample-from "$OUT/response" 
 python response.py fit "$SNAPSHOT" "$OUT/extended" --resample-from "$OUT/response" --counts 4 4 3 7 3
 ```
 
-To compare an alternate fit at a calibrated strength, run the same `response.py qualify` and `confirm.py` commands above with the new folder. A training checkpoint alone does not establish a useful strength.
+### Calibration rejected the 113-row trial
+
+The same search measured 16 strengths across the original four ranking questions. Twelve produced intact replies with **zero** lexical gain. At 1.125, 1.25, 1.5 and 2, at least one answer repeated “Ar!” The search correctly stopped without a calibrated export. A good kitten name on a development question did not carry over to the ranking panel. We kept the 89-row adapter in Studio.
+
+To reproduce this outcome, run `python response.py qualify "$SNAPSHOT" "$OUT/after"`. The expected error is `No measured strength produced intact replies with positive vibe gain`. The per-question replies remain in `strengths.json`. Only run `confirm.py` after a successful export.

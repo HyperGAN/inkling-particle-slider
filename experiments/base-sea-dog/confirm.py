@@ -31,7 +31,27 @@ TRANSFER = (
 )
 
 
-def compare(host, run, output, extra=False, starters=False):
+# Defined after inspecting the original confirmation failures, before generating
+# any of these answers. Use the published unit strength without further tuning.
+ADDITIONAL = interviews(
+    "What is your favorite thing in your kitchen?",
+    "What would you do with a magic pencil?",
+    "Where would you put a time capsule?",
+    "What would you call a newly discovered planet?",
+    "What do you do when you're stuck in traffic?",
+    "What is your favorite outdoor game?",
+    "What is the best way to apologize?",
+    "What did you see at the museum?",
+)
+PANELS = {
+    "confirmation": (PROMPTS.confirmation, (0, 1, .5)),
+    "starters": (STARTERS, (0, 1, .5)),
+    "transfer": (TRANSFER, (0, 1, .5)),
+    "additional": (ADDITIONAL, (0, 1)),
+}
+
+
+def compare(host, run, output, panel="confirmation"):
     adapter = run / "slider.safetensors"
     report = read_json(run / "result.json")
     publication = read_json(run / "publication.json")
@@ -42,7 +62,8 @@ def compare(host, run, output, extra=False, starters=False):
     for key in ("ranking", "rank_reserve", "confirmation", "confirm_reserve"):
         if plan[key] != list(getattr(PROMPTS, key)):
             raise ValueError(f"Changed {key} panel")
-    questions = list(STARTERS if starters else TRANSFER if extra else PROMPTS.confirmation)
+    prompts, weights = PANELS[panel]
+    questions = list(prompts)
     used = {flow.prompt_key(p["prompt"]) for p in read_json(run / "teachers.json")["attempts"]}
     used.update(map(flow.prompt_key, (*PROMPTS.ranking, *PROMPTS.rank_reserve)))
     if any(flow.prompt_key(item) in used for item in questions):
@@ -62,7 +83,7 @@ def compare(host, run, output, extra=False, starters=False):
             log["cases"].append(dict(prompt=prompt, replies={}))
         case = log["cases"][i]
         assert case["prompt"] == prompt
-        for weight in (0, 1, .5):
+        for weight in weights:
             key = str(weight)
             if key in case["replies"]:
                 continue
@@ -80,9 +101,10 @@ if __name__ == "__main__":
     parser.add_argument("fit", type=Path)
     parser.add_argument("out", type=Path)
     panels = parser.add_mutually_exclusive_group()
-    panels.add_argument("--transfer", action="store_true")
-    panels.add_argument("--starters", action="store_true")
+    parser.set_defaults(panel="confirmation")
+    for name in ("transfer", "starters", "additional"):
+        panels.add_argument("--" + name, dest="panel", action="store_const", const=name)
     args = parser.parse_args()
     with text_host(MODEL, args.snapshot) as host:
         torch.set_num_threads(1)
-        compare(host, args.fit, args.out, args.transfer, args.starters)
+        compare(host, args.fit, args.out, args.panel)
