@@ -29,9 +29,9 @@ def tower():
 
 
 @pytest.mark.parametrize("release, formulation", [("0.16.2", CYCLE28_PROFILE), ("0.17.0", CYCLE28_PROFILE),
-                                                  ("0.17.0", PROFILE)])
+                                                  ("0.17.0", PROFILE), ("0.18.0", CYCLE28_PROFILE), ("0.18.0", PROFILE)])
 def test_paired_raw_replays_on_current_runtime(tmp_path, release, formulation):
-    assert version("particlegan") == "0.17.0"
+    assert version("particlegan") == "0.18.0"
     t = tower()
     model = nn.Module()
     model.model = t
@@ -50,7 +50,7 @@ def test_paired_raw_replays_on_current_runtime(tmp_path, release, formulation):
         state = adapter.state_dict()
         host.mixer.close()
         raw = tmp_path / "slider.safetensors"
-        meta = dict(format=PROFILE_FORMATS[formulation], formulation=formulation, geometry=geometry(formulation),
+        meta = dict(format=PROFILE_FORMATS[formulation], formulation=formulation, geometry=geometry(formulation, pg_version=release),
                     identity=host.identity, targets=adapter.names, weights="raw", ema_decay=None, particlegan=release)
         save_file(state, raw, metadata={"text_vibe": json.dumps(meta)})
         try:

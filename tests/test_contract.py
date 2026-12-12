@@ -18,7 +18,7 @@ from inkling2_sliders.slider import Slider
 
 def test_rate_options_vary_one_optimizer_role():
     recipe = get_recipe(PRESET)
-    assert PRESET == "unified_v17"
+    assert PRESET == "unified_v20"
     assert recipe.ema_decay == 0
     rates = list(rate_options(recipe))
     assert len(asdict(recipe)) == 179
