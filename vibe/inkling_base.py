@@ -17,32 +17,38 @@ def questions(*items):
     return tuple(f"Q: {item}\nA:" for item in items)
 
 
+def interviews(*items):
+    return tuple(f"Interviewer: {item}\nGuest:" for item in items)
+
+
+# Short Q/A pairs are often continued as translation exercises. Named
+# speakers give the base model a stronger signal to complete the answer.
 PROMPTS = ContinuationPrompts(
-    tasks=questions(
+    tasks=interviews(
         "What's the best thing about visiting {}?",
         "What happened the last time you visited {}?",
         "What should I bring to {}?",
         "What's your favorite memory of {}?",
     ),
-    ranking=questions(
+    ranking=interviews(
         "What do you like to do on a rainy afternoon?",
         "How do you make new friends?",
         "What do you always pack for a long trip?",
         "What's your favorite part of the day?",
     ),
-    rank_reserve=questions(
+    rank_reserve=interviews(
         "What would you do with a whole day off?",
         "How do you like your coffee?",
         "What do you see when you look out the window?",
         "Where do you go to think?",
     ),
-    confirmation=questions(
+    confirmation=interviews(
         "What did you find in the attic?",
         "How do you celebrate your birthday?",
         "What would you name a pet dog?",
         "What do you do when you can't sleep?",
     ),
-    confirm_reserve=questions(
+    confirm_reserve=interviews(
         "Which season do you like best?",
         "What's the best way to make someone laugh?",
         "What's the first thing you do when you get home?",

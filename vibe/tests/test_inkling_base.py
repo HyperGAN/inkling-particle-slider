@@ -90,5 +90,5 @@ def test_base_teaching_and_ranking_questions_are_neutral_prefixes():
     for panel in (plan.tasks, plan.ranking, plan.rank_reserve, plan.confirmation, plan.confirm_reserve):
         assert len(panel) == 4
         for question in panel:
-            assert question.startswith("Q: ") and question.endswith("?\nA:")
+            assert question.startswith("Interviewer: ") and question.endswith("?\nGuest:")
             assert not any(word in question.lower() for word in ("pirate", "treasure", "matey"))

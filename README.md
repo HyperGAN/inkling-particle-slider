@@ -67,14 +67,15 @@ python -m pip install ./vibe
 hf download thinkingmachines/Inkling-2-Mini-Base \
   --revision b733a3f3232b24bf3f8015d80ca16705d972d40a --local-dir ./model-base
 export CUDA_VISIBLE_DEVICES=0
-inkling-base-vibe --snapshot ./model-base --prompt $'Q: What would you do with a million dollars?\nA:'
+inkling-base-vibe --snapshot ./model-base --prompt $'Interviewer: What do you like to eat for lunch?\nGuest:'
 ```
 
 The model continues the exact prefix. Use up to 256 tokens, including any
 teaching example. Generation ends at EOS, the first line break after text,
 a sentence boundary after 24 tokens, or the 256-token cap. Review the
-completion before sharing it. A bare question can prompt a translation
-or another question.
+completion before sharing it. Short Q/A prompts sometimes elicit
+a translation. The built-in questions use explicit interviewer and guest
+labels to make the intended continuation clearer.
 
 With `NANOGPT_API_KEY` set, train a new adapter using the shared writer and
 judge. Override the writer with `INKLING_BASE_PROMPT_MODEL`. The writer
@@ -84,7 +85,7 @@ teachers only. Strength selection and inference use the plain prefix.
 ```bash
 inkling-base-vibe --snapshot ./model-base --vibe "a playful old pirate" --out ./runs/pirate
 for strength in 0 1; do
-  inkling-base-vibe --snapshot ./model-base --prompt $'Q: What did you find in the attic?\nA:' \
+  inkling-base-vibe --snapshot ./model-base --prompt $'Interviewer: What did you find in the attic?\nGuest:' \
     --adapter ./runs/pirate/slider.safetensors --strength "$strength"
 done
 ```
