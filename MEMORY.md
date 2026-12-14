@@ -57,3 +57,20 @@ topics per model. Neither run switched to dash bullets. Mini Base sometimes
 returned just a list number. The stronger settings are excluded from the
 catalog and its prices. This test is independent of the released rank-eight
 dash-logit checkpoint.
+
+## Worker cost through saved slider replay
+
+The 14 December 2026 measurements use the actual app charge for the complete job.
+The fit and replay estimates use the recorded GPU, CPU and RAM cost per hour,
+multiplied by the interval in seconds and divided by 3,600. Both estimates
+are already included in the app charge.
+
+| Profile | GPU, host GiB | App setup + time to first update | Fit USD | Replay USD | App USD |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `inkling-2-mini` | A10, 6 | 234.601 s | 0.12883 | 0.01267 | 0.17294 |
+| `inkling-2-mini-base` | A10, 6 | 233.451 s | 0.10781 | 0.00482 | 0.13944 |
+
+Fit covers the timed optimizer updates.
+Replay includes matched controls and generation with the saved particle adapter.
+The startup column includes this app’s setup. Any separate weight preparation
+job has its own duration and cost.
