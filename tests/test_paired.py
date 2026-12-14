@@ -6,7 +6,8 @@ import pytest
 import torch
 from torch import nn
 
-from inkling2_sliders.paired import BACKEND, INFERENCE, PROTOCOLS, TRAINING, NativeResponse
+from inkling2_sliders.paired import BACKEND, INFERENCE, PROTOCOLS, NativeResponse
+from inkling2_sliders.training import PAIRED as TRAINING
 from particle_sliders.anima_v2 import PROFILE as CYCLE28_PROFILE, Cycle28Branch, PairedFormCritic
 from particle_sliders.anima_v2_game import AnimaV2Game
 from particle_sliders.joint2 import (
@@ -100,7 +101,7 @@ def test_native_paired_game_preserves_zero_gain_and_releases_all_hooks(tmp_path,
         assert raw["origin"]["completed_steps"] == 1 and raw["specification"]["backend"] == BACKEND
         session.restore(read_packet(full_path))
         assert session.checkpoint()["sha256"] == full["sha256"]
-        assert game.completed_steps == 1 and game.signature["pg_version"] == "0.18.0"
+        assert game.completed_steps == 1 and game.signature["pg_version"] == "0.18.1"
         assert not torch.equal(native.sample(rows[0]), rows[0].neutral)
         assert torch.equal(native.sample(rows[0], scale=0.), rows[0].neutral)
         assert all(torch.count_nonzero(branch.up.weight) for branch in native.slider.projections.values())

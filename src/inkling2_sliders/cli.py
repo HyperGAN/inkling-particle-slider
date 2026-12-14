@@ -163,12 +163,8 @@ def run_search(model_dir, device, out, *, storage, resume=False):
 
 
 def run_arm(arm, config, runtime, rows, controls, steps, limit, label, absolute, *, formulation=None):
-    if config.backend == historical.BACKEND:
-        open_training = historical.open_training
-    else:
-        from functools import partial
-        from .paired import open_training
-        open_training = partial(open_training, formulation=formulation)
+    from .training import open_training
+
     fulls = sorted(arm.glob("FULL[0-9][0-9][0-9].pt"))
     latest = fulls[-1] if fulls else None
     start = int(latest.stem[4:]) if latest else 0
@@ -187,7 +183,9 @@ def run_arm(arm, config, runtime, rows, controls, steps, limit, label, absolute,
         result["initial_network_sha256"] = hash_network(read_inference(initial)["network"])
         return result
     with ExitStack() as owners:
-        session = owners.enter_context(open_training(config, resume=latest, resident=runtime, prepared=rows))
+        session = owners.enter_context(open_training(
+            config, formulation=formulation, resume=latest, resident=runtime, prepared=rows,
+        ))
         native = session.game.backend
         if start == 0:
             example = rows[0]
@@ -236,7 +234,9 @@ def run_arm(arm, config, runtime, rows, controls, steps, limit, label, absolute,
             if update == steps // 2:
                 # Restore the exact committed state without repeating its update or initializer.
                 session.close()
-                session = owners.enter_context(open_training(config, resume=full, resident=runtime, prepared=rows))
+                session = owners.enter_context(open_training(
+                    config, formulation=formulation, resume=full, resident=runtime, prepared=rows,
+                ))
                 if session.checkpoint()["sha256"] != read_packet(full)["sha256"]:
                     raise RuntimeError("restored FULL packet did not reproduce exactly")
                 save(arm / "full-reload.json", {"updates": update, "sha256": read_packet(full)["sha256"]})

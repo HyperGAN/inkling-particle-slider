@@ -13,7 +13,8 @@ from particlegan import DEFAULT_RECIPE, get_recipe
 from particle_sliders.inference import read_inference
 from particle_sliders.lifecycle import SessionConfig, atomic_json, atomic_save, read_packet
 
-from inkling2_sliders.bullet import BACKEND, MarginRow, open_training, prepare_rows
+from inkling2_sliders.bullet import BACKEND, MarginRow, prepare_rows
+from inkling2_sliders.training import open_training
 from inkling2_sliders.cli import capture, hash_network, rate_options
 from inkling2_sliders.measurement import intensity, integrity, qualify_integrity
 from inkling2_sliders.native import Runtime, file_sha

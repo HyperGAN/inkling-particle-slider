@@ -137,8 +137,8 @@ inkling-vibe --snapshot ./model --prompt "Welcome a neighbor to the garden." --a
 ## Train and evaluate
 
 For a fresh run, install this checkout with `python -m pip install .` in a
-CUDA environment. It uses ParticleGAN 0.18.0 and Particle Sliders Core
-0.18.0 with stock Unified v20 and explicit continuous penalties. Download
+CUDA environment. It uses ParticleGAN 0.18.1 and Particle Sliders Core
+0.18.1 with stock Unified v20 and explicit continuous penalties. Download
 the pinned model as above, then run the
 [bullet-margin experiment](experiments/bullet-margin/run_search.py) from
 the repository root. It captures native teacher responses and retains
@@ -150,6 +150,18 @@ identities and generates any missing controls before continuing the fit.
 ```bash
 python experiments/bullet-margin/run_search.py ./model ./run-bullet-margin
 ```
+
+Use `inkling2_sliders.training.open_training` for a fresh Python session.
+The registered response backends, CLI and bullet search all use this entry
+point or its 0.18.1 factories. The native reader checks entire source files.
+The older training functions inside the reader modules are specific to their
+original runtime.
+
+For a 0.18.0 FULL, paired RAW or compatible routed union, keep the original
+environment and checkpoint together. The [0.18.0 native package](https://github.com/HyperGAN/inkling-particle-slider/tree/4a37b91fd8f69c3ad525d4ad93265814842dc00b)
+pins Core and ParticleGAN for that release. Use that checkout in a separate
+environment to resume the run or replay the saved weights. Joint2 routed
+unions still require support for the shared network in the merger.
 
 Pass `--resume` with the original paths and original software environment
 to resume the same run. FULL checkpoints require the exact core and

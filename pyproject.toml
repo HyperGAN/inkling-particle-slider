@@ -12,8 +12,8 @@ dependencies = [
   "triton==3.7.1",
   "safetensors==0.8.0",
   "accelerate==1.16.0",
-  "particlegan==0.18.0",
-  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@9700a8efb031fb0f52380578ab9a4ec8e9c1393a#subdirectory=packages/particle-sliders-core",
+  "particlegan==0.18.1",
+  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@9e3a89867cf98109c0cc8e8ef7800449697bfdd9#subdirectory=packages/particle-sliders-core",
   "transformers @ git+https://github.com/huggingface/transformers.git@6173a2f679ff4ed393afc499aefc569da7e68bc1",
 ]
 
@@ -30,9 +30,9 @@ inkling2-sliders = "inkling2_sliders.cli:main"
 inkling2-bullet-render = "inkling2_sliders.bullet_cli:main"
 
 [project.entry-points."particle_sliders.response_backends"]
-inkling2_mini_v2 = "inkling2_sliders.paired:TRAINING"
-inkling2_mini = "inkling2_sliders.slider:TRAINING"
-inkling2_mini_bullet = "inkling2_sliders.bullet:TRAINING"
+inkling2_mini_v2 = "inkling2_sliders.training:PAIRED"
+inkling2_mini = "inkling2_sliders.training:ATTENTION"
+inkling2_mini_bullet = "inkling2_sliders.training:BULLET"
 
 [project.entry-points."particle_sliders.inference_backends"]
 inkling2_mini_v2 = "inkling2_sliders.paired:INFERENCE"
