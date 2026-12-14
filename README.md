@@ -1,7 +1,7 @@
 # Inkling 2 Mini Particle Slider
 
 A strength-controlled Markdown bullet slider for the fixed three-pass
-[Inkling 2 Mini text model](https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/6e7c8248f75265bdd4fbab5273304243b5d8c2cb).
+[Inkling 2 Mini text model](https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/1fb4134b9a74f9681054f4ef82e4bf1f458a2337).
 The adapter adds a learned rank-eight, particle-routed increment to the native
 dash logit. The pretrained text tower runs on CUDA with the released packed
 NVFP4 and MXFP8 expert weights. Strength zero bypasses the adapter.
@@ -33,13 +33,19 @@ reviewed runtime code with local paths removed from one provenance record.
 The package pins the required
 [Transformers revision](https://github.com/huggingface/transformers/commit/6173a2f679ff4ed393afc499aefc569da7e68bc1).
 
+Use the download revision below to reproduce the seven files in
+[the model lock](src/inkling2_sliders/model-lock.json). The original download
+link is unavailable and the current default branch has a different config.
+Existing adapters retain their original runtime identity. The loader still
+checks every file against the release hashes.
+
 ```bash
 python -m pip install \
   https://github.com/HyperGAN/inkling-particle-slider/releases/download/v0.2.0/particle_sliders_core-0.14.4-py3-none-any.whl \
   https://github.com/HyperGAN/inkling-particle-slider/releases/download/v0.2.0/inkling2_mini_particle_sliders-0.2.0-py3-none-any.whl
 
 hf download thinkingmachines/Inkling-2-Mini \
-  --revision 6e7c8248f75265bdd4fbab5273304243b5d8c2cb \
+  --revision 1fb4134b9a74f9681054f4ef82e4bf1f458a2337 \
   --local-dir ./model --exclude mtp.safetensors
 
 curl -fL -o RAW064.pt \
