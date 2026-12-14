@@ -78,35 +78,40 @@ export CUDA_VISIBLE_DEVICES=0
 inkling-base-vibe --snapshot ./model-base --prompt $'Interviewer: What do you like to eat for lunch?\nGuest:'
 ```
 
-The model continues the exact prefix. Use up to 256 tokens, including any
-teaching examples. Ordinary answers end at EOS, the first line break after text,
-a sentence boundary after 24 tokens, or the 256-token cap. Review the
-completion before sharing it. Short Q/A prompts sometimes elicit
-a translation. The built-in questions use explicit interviewer and guest
-labels to make the intended continuation clearer.
+The model continues the exact prefix. A prompt can contain up to 16,384
+tokens, including any teaching example. The reply has a separate 16,384-token
+budget. The runtime processes long prefixes in 512-token chunks. Most
+interview answers stop at a line break or the end of a sentence. The built-in
+questions use speaker labels to make the intended continuation clearer.
 
 With `NANOGPT_API_KEY` set, train a new adapter using the shared writer and
 judge. Override the writer with `INKLING_BASE_PROMPT_MODEL`. The writer
 supplies worked examples on unrelated topics. Examples condition the
 teachers only. Strength selection and inference use the plain prefix.
 
-For a song catalog, put `Style:` and `Lyrics:` on successive lines of
-the training description. The writer proposes original song titles and
-pairs examples on different subjects. Each example contains a musical style,
-an intro and a short verse. The trainer rejects a verbatim copy of the
-example verse. Strength testing uses separate titles without the examples.
-Use a title in **Create** or at the command line and finish the prefix with
-the empty description field.
+For a song catalog, put `Style:` and `Lyrics:` on successive lines of the
+training description. For each topic the writer creates one new title and
+three complete songs on other subjects. Each song comes with an alternative
+arrangement description. The trainer checks that both versions of the chosen
+example elicit a complete new song before accepting the pair.
+
+An accepted song needs a detailed style paragraph, a sung intro, at least
+three developed verses, a returning chorus and a sung outro. It must have at
+least 24 sung lines and 120 lyric words. The trainer rejects early cutoffs,
+copied verses and collapsed repetitions. Ask for a snippet or only the first
+verse to train on short entries instead. Use a fresh run when switching formats.
+
+To try the slider, choose **Song idea** in **Create** or use a prompt like
+this at the command line. Leave the description open.
 
 ```text
 Song idea: "The Broken Lift"
 Description:
 ```
 
-When a song entry starts with a style, lyrics or section heading, Inkling
-can continue through line breaks to the end of the stanza. The 256-token
-generation limit still applies. An unsteered model may write a prose
-description instead.
+A song can continue across blank lines between sections and end after the
+outro. The token limit is a ceiling. A model can still produce a short prose
+description or stop early, so compare replies with the slider on and off.
 
 ```bash
 inkling-base-vibe --snapshot ./model-base --vibe "a playful old pirate" --out ./runs/pirate

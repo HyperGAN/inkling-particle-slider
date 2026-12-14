@@ -5,7 +5,10 @@ import pytest
 import torch
 
 from inkling_base import BACKEND, PROMPTS, PassageEnd
-from inkling_song import SONGS, prepare_song_scene, song_prefix, song_teacher_rejection
+from inkling_song import (
+    EXCERPTS, SONGS, full_song_rejection, prepare_excerpt_scene, prepare_song_scene,
+    song_end, song_prefix, song_teacher_rejection,
+)
 
 LAYOUT = "Songbook entry\nStyle: ...\nLyrics:\n[Intro]\n...\n[Verse 1]"
 BODY = """Style: spare duet, quiet guitar
@@ -33,6 +36,10 @@ def test_catalog_uses_song_seeds_and_separate_neutral_panels():
     assert BACKEND.select_completion(LAYOUT.lower().replace("\n", "\r\n")) is SONGS
     for text in ("Interview about writing lyrics", "Talk like a pirate", "pop style: sparse", "Lyrics: in Spanish"):
         assert BACKEND.select_completion(text) is PROMPTS
+    assert BACKEND.select_completion(LAYOUT + "\nOnly the first verse") is EXCERPTS
+    assert BACKEND.select_completion(LAYOUT + "\nKeep going to [Outro]") is SONGS
+    assert SONGS.writer.batch_size == 1
+    assert "whole original song" in SONGS.writer.instructions
     assert len(SONGS.topics) == 24
     for panel in (SONGS.ranking, SONGS.rank_reserve, SONGS.confirmation, SONGS.confirm_reserve):
         assert len(panel) == 4
@@ -42,8 +49,8 @@ def test_catalog_uses_song_seeds_and_separate_neutral_panels():
             assert "Interviewer" not in prompt
 
 
-def test_catalog_rotates_distinct_paired_examples_only_in_cues():
-    scene = prepare_song_scene(row())
+def test_explicit_excerpts_rotate_distinct_paired_examples_only_in_cues():
+    scene = prepare_excerpt_scene(row())
     assert scene["neutral"] == song_prefix("Paper Birds")
     assert len({item["positive"] for item in scene["treatments"]}) == 3
     for pair in scene["treatments"]:
@@ -72,10 +79,10 @@ def test_catalog_rejects_bad_writer_examples(problem):
     else:
         first["positive"] = first["positive"].replace("Still here", "...")
     with pytest.raises(ValueError):
-        prepare_song_scene(scene)
+        prepare_excerpt_scene(scene)
 
 
-def test_song_stops_after_a_verse_without_splitting_the_entry():
+def test_short_excerpt_boundary_is_opt_in():
     tokenizer = SimpleNamespace(decode=lambda ids, **_: "".join(map(chr, ids)))
 
     def stops(prompt, continuation):
@@ -83,10 +90,158 @@ def test_song_stops_after_a_verse_without_splitting_the_entry():
         return boundary(torch.tensor([list(map(ord, prompt + continuation))]), None).item()
 
     prefix = song_prefix("Paper Birds")
-    for prompt in (prefix, prepare_song_scene(row())["treatments"][0]["positive"] + "\n\n" + prefix):
+    for prompt in (prefix, prepare_excerpt_scene(row())["treatments"][0]["positive"] + "\n\n" + prefix):
         for partial in ("Style: spare duet, guitar.\n", BODY.split("[Verse")[0] + "\n",
                         BODY.rsplit("\n", 1)[0] + ".\n", BODY):
             assert not stops(prompt, partial)
-        assert stops(prompt, BODY + "\n")
+        assert stops(prompt, BODY + "\n") is (prompt != prefix)
         assert stops(prompt, "A song about saying goodbye.\n")
     assert stops("Interviewer: What did you wear?\nGuest:", "Style: casual\n")
+
+
+SONG = """Style: Breath and strings in the small hours, an intimate tenor and a warm alto trading lines over a quiet guitar and an electronic kick.
+Lyrics:
+[Intro]
+The first boat leaves at seven
+The last boat waits for me
+
+[Verse 1]
+I set a place beside the window
+You carried in a yellow chair
+We always had a view of water
+Until they built the houses there
+[Chorus]
+Save me the last dance before the crossing
+Hold me in the lantern light
+Tell me something you remember
+When the water turns to white
+[Verse 2]
+I counted all the people passing
+You saw a woman with a rose
+She stepped across the painted border
+And disappeared among the coats
+[Chorus]
+Save me the last dance before the crossing
+Hold me in the lantern light
+Tell me something you remember
+When the water turns to white
+[Bridge]
+A hand against the window
+A bell across the bay
+[Verse 3]
+The captain took my empty ticket
+I took your jacket from the rail
+We walked a mile along the water
+And turned to watch the boat set sail
+[Outro]
+The first boat leaves at seven
+I have a little time"""
+
+
+def full_row():
+    scene = row()
+    for i, pair in enumerate(scene["treatments"]):
+        pair["positive"] = f"Title: Blue {i}\n" + SONG.replace("window", ("mirror", "curtain", "doorway")[i])
+        pair["explicit"] = SONG.splitlines()[0].replace("strings", ("low cello", "looping bass", "glassy piano")[i])
+    return scene
+
+
+def test_full_song_writer_keeps_whole_demonstrations_and_revises_the_style_only():
+    scene = prepare_song_scene(full_row())
+    assert scene["neutral"] == song_prefix("Paper Birds")
+    for pair in scene["treatments"]:
+        a, b = pair["positive"], pair["explicit"]
+        assert a.count("Song idea:") == b.count("Song idea:") == 1
+        assert a.split("Lyrics:")[0] != b.split("Lyrics:")[0]
+        assert a.split("Lyrics:")[1] == b.split("Lyrics:")[1]
+        assert "Paper Birds" not in a + b
+        assert all(s.count("[Verse ") == 3 and "[Outro]" in s for s in (a, b))
+        assert "repeats a teaching example" in song_teacher_rejection(
+            scene["neutral"], a, dict(text=SONG, finish_reason="stop"))
+
+
+def test_complete_song_boundary_passes_the_first_verse_and_interior_blank_lines():
+    tokenizer = SimpleNamespace(decode=lambda ids, **_: "".join(map(chr, ids)))
+    cue = prepare_song_scene(full_row())["treatments"][0]["positive"]
+    for prefix in (song_prefix("Another Title"), cue + "\n\n" + song_prefix("Another Title")):
+        stop = PassageEnd(tokenizer, len(prefix))
+        def finished(text):
+            return stop(torch.tensor([list(map(ord, prefix + text))]), None).item()
+        for i, character in enumerate(SONG):
+            if character == "\n":
+                assert not finished(SONG[:i+1])
+        assert not finished(SONG + "\n")
+        assert finished(SONG + "\n\n")
+        assert finished(SONG + "\n[End]")
+        assert finished("A song about the sea.\n")
+    assert not full_song_rejection(SONG)
+    assert not full_song_rejection(SONG + "\n[End]")
+    assert song_end("Here we go\n" * 6)
+
+
+@pytest.mark.parametrize("problem", ["excerpt", "empty-outro", "missing-verse", "repeat", "short-style", "truncated", "tiny", "copy"])
+def test_full_songs_reject_incomplete_and_degenerate_teachers(problem):
+    text = SONG
+    if problem == "excerpt":
+        text = BODY
+    elif problem == "empty-outro":
+        text = text.split("[Outro]")[0] + "[Outro]"
+    elif problem == "missing-verse":
+        text = text.replace("[Verse 3]", "[Break]")
+    elif problem == "repeat":
+        text = text.split("[Verse 3]")[0] + "[Verse 3]" + text.split("[Verse 1]")[1].split("[Chorus]")[0] + "[Outro]\nGoodbye"
+    elif problem == "short-style":
+        text = text.replace(SONG.splitlines()[0], "Style: Soft guitar")
+    elif problem == "tiny":
+        text = "\n".join(line if line.startswith(("Style:", "Lyrics:", "[")) else f"Line {i}" for i, line in enumerate(text.splitlines()))
+    cue = song_prefix("Other Song") + (" " + SONG if problem == "copy" else " [Outro]")
+    reply = dict(text=text, finish_reason="length" if problem == "truncated" else "stop")
+    assert song_teacher_rejection(song_prefix("Paper Birds"), cue, reply)
+
+
+def test_large_prefill_uses_a_bounded_chunk_without_changing_small_inputs():
+    from inkling_base import InklingBaseModel
+    for length in (256, 2048):
+        assert not InklingBaseModel.completion_options(None, "prompt", "", length)
+    assert InklingBaseModel.completion_options(None, "prompt", "", 16384) == {"prefill_chunk_size": 512}
+
+
+def test_teacher_copy_guard_applies_only_to_hidden_lyrics_and_keeps_new_hooks():
+    from inkling_base import InklingBaseModel
+
+    def encode(text, **kwargs):
+        assert text == "\n[Outro]\nTake the last train"
+        assert kwargs == dict(add_special_tokens=False, return_tensors="pt")
+        return {"input_ids": torch.arange(10).reshape(1, 10)}
+
+    host = SimpleNamespace(tokenizer=encode)
+    cue = song_prefix("The Last Train") + " Style: sparse\nLyrics:\n[Outro]\nTake the last train"
+    target = song_prefix("Red Shoes")
+    options = InklingBaseModel.completion_options(host, target, cue, 100)
+    guard, variation = options["logits_processor"]
+    scores = guard(torch.arange(7).reshape(1, 7), torch.zeros(1, 16))
+    assert scores[0, 7].isneginf() and scores.isfinite().sum() == 15
+    hook = torch.tensor([[11, 12, 13, 14] * 3])
+    assert guard(hook, torch.zeros(1, 16)).isfinite().all()
+    assert not InklingBaseModel.completion_options(host, target, "", 100)
+    assert not InklingBaseModel.completion_options(host, "Interviewer: Hola\nGuest:", cue, 100)
+
+
+def test_verse_variation_applies_after_the_prefix_and_only_inside_verses():
+    from inkling_base import VerseVariation
+
+    tokenizer = SimpleNamespace(decode=lambda ids, **_: "".join(map(chr, ids)))
+    prefix = "Song idea: Old title\n[Verse 1]\nA light in the hallway"
+    processor = VerseVariation(tokenizer, len(prefix))
+
+    def allowed(body, char):
+        ids = torch.tensor([list(map(ord, prefix + body))])
+        scores = processor(ids, torch.zeros(1, 128))
+        return scores[0, ord(char)].isfinite().item()
+
+    assert allowed("[Verse 1]\nA light in the hallwa", "y")
+    body = "[Verse 1]\nI was waiting by the door\n"
+    assert not allowed(body + "[Verse 2]\nI was waiting by the doo", "r")
+    for heading in ("[Chorus]", "[Final Chorus]", "[Outro]", "[Bridge]"):
+        assert allowed(body + heading + "\nI was waiting by the doo", "r")
+    assert allowed(body + "[Verse 2]\nSomething changed\n[Choru", "s")

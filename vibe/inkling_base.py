@@ -4,7 +4,7 @@ import json
 import torch
 
 from inkling2_native.base_runtime import BaseRuntime
-from inkling_song import SONGS, song_end, song_teacher_rejection, wants_song_catalog
+from inkling_song import song_end, song_profile, song_teacher_rejection
 from inkling_vibe import PROTOCOL, InklingVibeModel
 from particle_sliders_vibe.text_backend import ContinuationPrompts, TextBackend, TextGpuLimits, TextRecipe
 from particle_sliders_vibe.text_model import PROFILE, TextAdapter, TextModel
@@ -12,8 +12,10 @@ from safetensors import safe_open
 from transformers import StoppingCriteria
 
 MODEL = "inkling-2-mini-base"
-# The native digest includes slider.py. Between these two builds only its
-# training-time core version check changed. Match every other field exactly.
+# The long-prefix runtime changes the input cap. The two earlier releases
+# differ in the training-time core version check. Other identity fields,
+# including all model files, placement and storage, still have to match.
+BASE_SOURCE_LONG = "65a8692a816359a85a1b1597a17d60f9a9bb372922da2652a15b6a1323e38f7a"
 BASE_SOURCE_017 = "4ecc59ce8c33c194f540f36ad5b070d05ca15014f30e71d7804e596938dfcc62"
 BASE_SOURCE_018 = "2cadf350536fdd144182dbbb7c05435911e4e3e37863ad4661cd098142f45c07"
 # A separate experimental layout uses the same Joint2 branch on the
@@ -81,31 +83,64 @@ def load_model(snapshot):
 
 
 class PassageEnd(StoppingCriteria):
-    """End ordinary answers at a line break, song entries at a complete stanza."""
+    """End ordinary answers at a line break and complete songs after the outro."""
+
+    def __init__(self, tokenizer, prompt_length):
+        self.tokenizer = tokenizer
+        self.prompt_length = prompt_length
+        self._prefixes = None
+
+    def __call__(self, input_ids, scores, **kwargs):
+        endings = (".", "!", "?", "。", "！", "？", "…")
+        if self._prefixes is None or len(self._prefixes) != len(input_ids):
+            self._prefixes = []
+            for ids in input_ids[:, :self.prompt_length].tolist():
+                prefix = self.tokenizer.decode(ids, skip_special_tokens=True).casefold().strip()
+                target = prefix.rsplit("\n\n", 1)[-1]
+                catalog = target.startswith(("song idea:", "song title:"))
+                excerpt = catalog and "[verse" in prefix and "[outro" not in prefix and "lyrics:" not in target
+                partial = target if "lyrics:" in target and "style:" in target else ""
+                self._prefixes.append((catalog, excerpt, partial))
+        stops = []
+        for row, (catalog, excerpt, partial) in zip(
+            input_ids[:, self.prompt_length:].tolist(), self._prefixes, strict=True,
+        ):
+            text = self.tokenizer.decode(row, skip_special_tokens=True).lstrip()
+            if partial or (catalog and text.casefold().startswith(("style:", "lyrics:", "[intro]", "[verse"))):
+                stops.append(song_end(partial + text, excerpt=excerpt))
+                continue
+            sentence = text.rstrip(" ”’\"'").endswith(endings)
+            stops.append("\n" in text or (len(row) >= 24 and sentence))
+        return input_ids.new_tensor(stops, dtype=torch.bool)
+
+
+class VerseVariation:
+    """Break repeated phrases inside verses without touching returning choruses."""
 
     def __init__(self, tokenizer, prompt_length):
         self.tokenizer = tokenizer
         self.prompt_length = prompt_length
 
-    def __call__(self, input_ids, scores, **kwargs):
-        endings = (".", "!", "?", "。", "！", "？", "…")
-        stops = []
-        for ids in input_ids.tolist():
-            row = ids[self.prompt_length:]
-            text = self.tokenizer.decode(row, skip_special_tokens=True).lstrip()
-            sentence = text.rstrip(" ”’\"'").endswith(endings)
-            if text.casefold().startswith(("style:", "lyrics:", "[intro]", "[verse")):
-                prefix = self.tokenizer.decode(ids[:self.prompt_length], skip_special_tokens=True)
-                if prefix.rsplit("\n\n", 1)[-1].lower().startswith(("song idea:", "song title:")):
-                    stops.append(song_end(text))
-                    continue
-            stops.append("\n" in text or (len(row) >= 24 and sentence))
-        return input_ids.new_tensor(stops, dtype=torch.bool)
+    def __call__(self, input_ids, scores):
+        for row, tokens in enumerate(input_ids[:, self.prompt_length:].tolist()):
+            if len(tokens) < 6:
+                continue
+            text = self.tokenizer.decode(tokens, skip_special_tokens=True)
+            # Only constrain sung lines in the body of a verse. Keep every
+            # heading, bridge, hook and outro free to return as written.
+            tag, _, body = text.rpartition("[")[2].partition("]")
+            if not tag.casefold().startswith("verse") or not body.strip():
+                continue
+            prefix = tokens[-5:]
+            banned = {tokens[i + 5] for i in range(len(tokens) - 5) if tokens[i:i+5] == prefix}
+            if banned:
+                scores[row, list(banned)] = -float("inf")
+        return scores
 
 
 class InklingBaseModel(InklingVibeModel):
     model_id = MODEL
-    max_tokens = 256
+    max_tokens = 16384
     teacher_rejection = staticmethod(song_teacher_rejection)
 
     def _matches_base(self, previous, protocol):
@@ -113,9 +148,11 @@ class InklingBaseModel(InklingVibeModel):
         if previous == expected:
             return True
         native = self.identity["native"]
-        if native.get("implementation_sha256") != BASE_SOURCE_018:
-            return False
-        return previous == dict(expected, native=dict(native, implementation_sha256=BASE_SOURCE_017))
+        earlier = {
+            BASE_SOURCE_LONG: (BASE_SOURCE_018, BASE_SOURCE_017),
+            BASE_SOURCE_018: (BASE_SOURCE_017,),
+        }.get(native.get("implementation_sha256"), ())
+        return any(previous == dict(expected, native=dict(native, implementation_sha256=sha)) for sha in earlier)
 
     def matches_frozen_identity(self, previous):
         return self._matches_base(previous, self.identity["protocol"])
@@ -161,6 +198,24 @@ class InklingBaseModel(InklingVibeModel):
         self.mixer.add(key, adapter)
         return adapter
 
+    def completion_options(self, prompt, cue, input_length):
+        # Bound the eager attention scratch space on long prefills while using
+        # the model's own causal KV cache. One-token decode is unchanged.
+        options = {"prefill_chunk_size": 512} if input_length > 2048 else {}
+        if (cue.startswith('Song idea: "') and prompt.startswith('Song idea: "')
+                and "[outro" in cue.casefold() and "Lyrics:" in cue):
+            from transformers import EncoderNoRepeatNGramLogitsProcessor
+
+            # Block phrases from the hidden lyrics only. A chorus invented
+            # for this song can still return, verbatim, later in the song.
+            lyrics = cue.partition("Lyrics:")[2]
+            tokens = self.tokenizer(lyrics, add_special_tokens=False, return_tensors="pt")["input_ids"]
+            options["logits_processor"] = [
+                EncoderNoRepeatNGramLogitsProcessor(8, tokens),
+                VerseVariation(self.tokenizer, input_length),
+            ]
+        return options
+
     def completion_stop(self, prompt_length):
         return PassageEnd(self.tokenizer, prompt_length)
 
@@ -175,5 +230,5 @@ BACKEND = TextBackend(
     formulation_targets=TARGETS, formulation_target_history=(READOUT_TARGETS,),
     writer_target="Inkling 2 Mini Base",
     writer_model_env="INKLING_BASE_PROMPT_MODEL", completion=PROMPTS,
-    select_completion=lambda vibe: SONGS if wants_song_catalog(vibe) else PROMPTS,
+    select_completion=lambda vibe: song_profile(vibe) or PROMPTS, reply_tokens=InklingBaseModel.max_tokens,
 )

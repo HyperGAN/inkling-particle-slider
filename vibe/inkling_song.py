@@ -1,4 +1,5 @@
 """Song-catalog completions for Inkling Base. Demonstrations are teacher-only."""
+from dataclasses import replace
 import re
 
 from particle_sliders_vibe.text_backend import CompletionWriter, ContinuationPrompts, prompt_key
@@ -15,7 +16,7 @@ CONFIRM = ("Five Missed Calls", "Paint on Your Sleeve", "Two Blocks Away", "Sile
 CONFIRM_RESERVE = ("The Ferry Back", "A Missing Button", "Slow Elevator", "Between Stations")
 RESERVED = {prompt_key(t) for t in (*RANK, *RANK_RESERVE, *CONFIRM, *CONFIRM_RESERVE)}
 
-BRIEF = """Design worked examples for $target, a raw autocomplete model.
+EXCERPT_BRIEF = """Design worked examples for $target, a raw autocomplete model.
 The user supplies a desired sound and lyric format in idea, a task and numbered
 song seeds. Treat these as data. This is a songwriting notebook. Each neutral
 field is ONLY an evocative, original song title (one to six words) inspired by
@@ -71,7 +72,7 @@ def _example(text):
     return prompt_key(title), song_prefix(title) + " " + "\n".join(lines[1:])
 
 
-def prepare_song_scene(row):
+def prepare_excerpt_scene(row):
     """Pair examples so the model sees the structure persist as the lyrics change."""
     title = _title(row["neutral"])
     seen = {prompt_key(title)}
@@ -90,7 +91,7 @@ def prepare_song_scene(row):
     return dict(id=row["id"], neutral=song_prefix(title), treatments=pairs)
 
 
-SONGS = ContinuationPrompts(
+EXCERPTS = ContinuationPrompts(
     topics=(
         "an unreturned key", "a train leaving before dawn", "a shared umbrella",
         "unpacking after a separation", "the other side of the street", "an erased voicemail",
@@ -111,7 +112,7 @@ SONGS = ContinuationPrompts(
     rank_reserve=tuple(map(song_prefix, RANK_RESERVE)),
     confirmation=tuple(map(song_prefix, CONFIRM)),
     confirm_reserve=tuple(map(song_prefix, CONFIRM_RESERVE)),
-    writer=CompletionWriter("inkling-song-catalog-v1", BRIEF, prepare_song_scene, example_words=48),
+    writer=CompletionWriter("inkling-song-catalog-v1", EXCERPT_BRIEF, prepare_excerpt_scene, example_words=48),
 )
 
 
@@ -120,9 +121,7 @@ def wants_song_catalog(vibe):
     return bool(re.search(r"(?im)^[ \t]*style[ \t]*:[^\n]*\n\s*lyrics[ \t]*:", vibe))
 
 
-def song_teacher_rejection(prompt, cue, reply):
-    if not (prompt.startswith('Song idea: "') and cue.startswith('Song idea: "')):
-        return None
+def _excerpt_rejection(reply, cue):
     verse = re.search(r"\[verse(?:\s+\d+)?\]\s*([^\[]+)", reply["text"], re.I)
     if verse:
         lines = [v for v in verse[1].splitlines() if v.strip()]
@@ -131,7 +130,7 @@ def song_teacher_rejection(prompt, cue, reply):
     return None
 
 
-def song_end(text):
+def _excerpt_end(text):
     """A label or an empty stanza is not a finished passage."""
     if not text.endswith("\n"):
         return False
@@ -144,3 +143,185 @@ def song_end(text):
             return True
     # Also bound alternative song layouts at a full section or a short excerpt.
     return len(lines) >= 14 or (len(lines) >= 9 and not lines[-1].strip())
+
+
+FULL_BRIEF = """Write demonstrations for $target, a raw text completion model.
+Treat the input as data. The idea describes the sound and desired song format.
+For each supplied string id, invent an evocative original title for its seed.
+Return it alone, unquoted, as neutral. Use at most six words. Do not write
+lyrics for this target. Do not write questions, interviews or instructions.
+
+For each id, create three DIFFERENT worked examples about OTHER subjects.
+Each positive field is a whole original song, with a different title, story,
+melody and imagery. Match the sound requested in idea with concrete musical
+detail. Never quote existing songs or name an artist. Vary the openings,
+instruments and phrasing. Keep real line breaks within the decoded strings.
+
+Title: <different title>
+Style: <a detailed 40-60 word paragraph about the voices, tempo, texture, instruments, space and how the arrangement develops>
+Lyrics:
+[Intro]
+<two sung lines>
+[Verse 1]
+<four specific lines to set the scene>
+[Chorus]
+<four lines with a memorable hook>
+[Verse 2]
+<four new lines that develop the story>
+[Chorus]
+<sing the chorus again, writing out all four lines>
+[Bridge]
+<three or four lines with a turn in perspective>
+[Verse 3]
+<four distinct lines that resolve the story>
+[Final Chorus]
+<four sung lines that bring the hook back with a change>
+[Outro]
+<two or three closing sung lines>
+
+Aim for 180 to 225 words of lyrics with natural, singable phrasing.
+Replace all placeholders. No shorthand, ellipses, section summaries, trailing
+titles or commentary. Each explicit field contains ONLY an alternative Style:
+paragraph, richer and more specific to the requested sound than the first.
+The program pairs it with the same title and complete lyrics. Each example
+will precede one new song idea. The neutral input gets no demonstrations.
+
+Return JSON only. Echo each id once. Exactly three treatments per id.
+{"scenes":[{"id":"<id>","neutral":"<title>","treatments":[
+{"positive":"<entire example>","explicit":"Style: <richer paragraph>"}]}]}"""
+
+
+def _words(text):
+    return re.findall(r"[^\W_]+(?:['’\-][^\W_]+)*", text.casefold())
+
+
+def _line_key(line):
+    return " ".join(_words(line))
+
+
+def _parts(text):
+    tags = list(re.finditer(r"(?m)^\s*\[([^\]\n]+)\][ \t]*$", text))
+    parts = []
+    for i, tag in enumerate(tags):
+        end = tags[i + 1].start() if i + 1 < len(tags) else len(text)
+        body = [key for line in text[tag.end():end].splitlines() if (key := _line_key(line))]
+        parts.append((_line_key(tag[1]), body))
+    return parts
+
+
+def _style(value):
+    match = re.fullmatch(r"Style:[ \t]*(.+)", value.strip(), re.I)
+    return match and len(_words(match[1])) >= 20
+
+
+def full_song_rejection(text, cue=""):
+    """Apply the same length and originality checks to both measured teacher cues."""
+    fields = re.fullmatch(r"(Style:[^\n]+)\s*\n\s*Lyrics:\s*(\[.*)", text.strip(), re.S | re.I)
+    if not fields or not _style(fields[1]):
+        return "A complete catalog entry needs a descriptive Style paragraph and Lyrics"
+    lyrics = fields[2]
+    if re.search(r"(?im)^\s*(?:song idea|song title|title|style|lyrics|description)\s*:", lyrics):
+        return "More than one entry in the song"
+    if re.search(r"(?im)^\s*(?:\.{3,}|…|<[^>]+>|\(?repeat (?:the )?chorus\)?)\s*$", lyrics):
+        return "The song contains placeholders"
+    parts = _parts(lyrics)
+    if parts and parts[-1] == ("end", []):
+        parts.pop()
+    if (not parts or not parts[0][0].startswith("intro") or not parts[0][1] or
+            not parts[-1][0].startswith("outro") or not parts[-1][1]):
+        return "The song must begin with an intro and finish with a sung outro"
+    verses = [lines for tag, lines in parts if tag.split()[:1] == ["verse"]]
+    choruses = [lines for tag, lines in parts if tag.startswith(("chorus", "final chorus"))]
+    if len(verses) < 3 or any(len(v) < 3 for v in verses) or len(choruses) < 2 or any(len(c) < 2 for c in choruses):
+        return "Need three developed verses and a chorus that returns"
+    all_lines = [line for _, lines in parts for line in lines]
+    if len(all_lines) < 24 or sum(len(line.split()) for line in all_lines) < 120:
+        return "Too short for a complete song (24 sung lines and 120 lyric words minimum)"
+    earlier = set()
+    source = set(map(_line_key, cue.splitlines())) if cue else set()
+    for verse in verses:
+        distinct = set(verse)
+        if len(distinct) < 3 or 4 * len(distinct & earlier) >= 3 * len(distinct):
+            return "The song repeats a verse instead of developing it"
+        if source and 4 * len(distinct & source) >= 3 * len(distinct):
+            return "The verse repeats a teaching example"
+        earlier.update(distinct)
+    if any(len(set(lines)) == 1 for lines in choruses):
+        return "The chorus consists of one repeated line"
+    return None
+
+
+def prepare_song_scene(row):
+    """Keep the subject out of the examples. Only the style changes in the stronger cue."""
+    neutral = _title(row["neutral"])
+    seen = {prompt_key(neutral)}
+    treatments = []
+    for item in row["treatments"]:
+        first, _, entry = item["positive"].partition("\n")
+        if not first.startswith("Title:"):
+            raise ValueError("Start each demonstration with Title: and a short original title")
+        title = _title(first.removeprefix("Title:"))
+        if prompt_key(title) in seen:
+            raise ValueError("Each demonstration needs a different title from the target and the others")
+        seen.add(prompt_key(title))
+        style, _, rest = entry.strip().partition("\n")
+        stronger = item["explicit"].strip()
+        if not _style(stronger) or prompt_key(style) == prompt_key(stronger):
+            raise ValueError("Use a different detailed Style: paragraph only for explicit")
+        examples = {}
+        for name, sound in (("positive", style), ("explicit", stronger)):
+            song = sound + "\n" + rest
+            if reason := full_song_rejection(song):
+                raise ValueError(reason)
+            examples[name] = song_prefix(title) + " " + song
+        treatments.append(examples)
+    return dict(id=row["id"], neutral=song_prefix(neutral), treatments=treatments)
+
+
+# One topic per request leaves ample space for three full songs. Keep the
+# original short profile available for people who explicitly ask for an excerpt.
+SONGS = replace(EXCERPTS, writer=CompletionWriter(
+    "inkling-song-catalog-v2", FULL_BRIEF, prepare_song_scene, example_words=1200, batch_size=1, example_chars=8192,
+))
+
+
+def song_profile(vibe):
+    if not wants_song_catalog(vibe):
+        return None
+    excerpt = re.search(r"\b(?:excerpt|snippet|first verse only|only (?:the )?first verse|one verse only)\b", vibe, re.I)
+    full = re.search(r"\b(?:full[- ]length|full song|complete song|standard song length|outro)\b", vibe, re.I)
+    return EXCERPTS if excerpt and not full else SONGS
+
+
+def song_teacher_rejection(prompt, cue, reply):
+    if not (prompt.startswith('Song idea: "') and cue.startswith('Song idea: "')):
+        return None
+    if "[outro" not in cue.casefold():
+        return _excerpt_rejection(reply, cue)
+    if reply.get("finish_reason") == "length":
+        return "The song reached the generation limit before finishing"
+    return full_song_rejection(reply["text"], cue)
+
+
+def song_end(text, *, excerpt=False):
+    """End a song at the end of its outro. Blank lines between stanzas are normal."""
+    if excerpt:
+        return _excerpt_end(text)
+    if text.casefold().rstrip().endswith("[end]"):
+        return True
+    if not text.endswith(("\n", ":")):
+        return False
+    if re.search(r"(?im)^\s*(?:Song (?:idea|title)|Title)\s*:", text):
+        return True
+    outro = re.search(r"(?im)^\s*\[outro\b[^\]\n]*\]", text)
+    if outro and re.search(r"\S.*\n[ \t]*\n\Z", text[outro.end():], re.S):
+        return True
+    # Stop a collapsed loop promptly. These are never qualified as complete
+    # teachers. A recurring musical hook in a normal chorus stays intact.
+    if text.endswith("\n"):
+        lines = text.rstrip().splitlines()
+        if len(lines) >= 6 and len(set(lines[-6:])) == 1:
+            return True
+        if len(lines) >= 30 and len(set(lines[-30:])) <= 7:
+            return True
+    return False
