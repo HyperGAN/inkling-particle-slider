@@ -36,6 +36,8 @@ def test_paired_text_measurement(model):
         measured["app_setup_seconds"] + measured["first_update_seconds"], abs=.0011
     )
     assert 0 < measured["app_usd"] < 1
+    assert measured["backprop_timer"] == "optimizer"
+    assert measured["worker_hour_usd"] == 1.0853
     replay = job["sampling"]
     assert len(panel["held"]) == replay["pairs"] == 3
     assert replay["adapter"] == "particle" and replay["strength"] == 2.0

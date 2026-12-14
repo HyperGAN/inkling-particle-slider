@@ -77,7 +77,9 @@
         },
         "backprop_seconds": 427.34,
         "worker_seconds": 550.349,
-        "date_utc": "2026-12-14"
+        "date_utc": "2026-12-14",
+        "backprop_timer": "optimizer",
+        "worker_hour_usd": 1.0853
       }
     },
     "inkling-2-mini-base": {
@@ -156,7 +158,9 @@
         },
         "backprop_seconds": 357.626,
         "worker_seconds": 452.513,
-        "date_utc": "2026-12-14"
+        "date_utc": "2026-12-14",
+        "backprop_timer": "optimizer",
+        "worker_hour_usd": 1.0853
       }
     }
   }
