@@ -118,3 +118,47 @@ def test_base_teaching_and_ranking_questions_are_neutral_prefixes():
         for question in panel:
             assert question.startswith("Interviewer: ") and question.endswith("?\nGuest:")
             assert not any(word in question.lower() for word in ("pirate", "treasure", "matey"))
+
+
+def test_cached_mapped_bytes_preserve_native_expert_indices_and_reservations(monkeypatch):
+    from inkling_base import _cache_mapped
+
+    class Projection(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.device = torch.device("cpu")
+            self.weight_codes = torch.arange(24, dtype=torch.uint8).reshape(6, 4)
+            self.scale_codes = self.weight_codes + 1
+            self.factors = torch.arange(6).float()
+
+        def decode(self, *, staged):
+            weights, scales, factors, ids = staged
+            return weights[ids], scales[ids], factors[ids]
+
+    def layer(resident):
+        experts = SimpleNamespace(resident=resident, gate_up=Projection(), down=Projection())
+        return SimpleNamespace(mlp=SimpleNamespace(experts=experts))
+
+    layers = [layer(False), layer(True)]
+    model = SimpleNamespace(model=SimpleNamespace(layers=layers))
+    runtime = SimpleNamespace(device=torch.device("cpu"), model=model)
+    projection = layers[0].mlp.experts.gate_up
+    resident = layers[1].mlp.experts.gate_up
+    gib = 2 ** 30
+    monkeypatch.setattr(torch.cuda, "mem_get_info", lambda dev: (12 * gib, 48 * gib))
+    monkeypatch.setattr(torch.cuda, "get_per_process_memory_fraction", lambda dev: 28 / 48)
+    monkeypatch.setattr(torch.cuda, "memory_reserved", lambda dev: 8 * gib)
+    assert _cache_mapped(runtime) == 0
+    monkeypatch.setattr(torch.cuda, "mem_get_info", lambda dev: (40 * gib, 48 * gib))
+    monkeypatch.setattr(torch.cuda, "get_per_process_memory_fraction", lambda dev: 16 / 48)
+    assert _cache_mapped(runtime) == 0
+    assert layers[0].mlp.experts.gate_up is projection
+    monkeypatch.setattr(torch.cuda, "get_per_process_memory_fraction", lambda dev: 28 / 48)
+    assert _cache_mapped(runtime) == 1
+    cached = layers[0].mlp.experts.gate_up
+    assert cached.projection is projection and not cached.state_dict()
+    assert layers[1].mlp.experts.gate_up is resident
+    selection = torch.tensor([4, 0, 5, 2])
+    result = cached.decode(staged=cached.staged(selection, selection))
+    for actual, original in zip(result, (projection.weight_codes, projection.scale_codes, projection.factors)):
+        assert torch.equal(actual, original[selection])

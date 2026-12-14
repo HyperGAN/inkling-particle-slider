@@ -1,5 +1,6 @@
 """Inkling 2 Mini Base plugin for the shared text Vibe trainer and mixer."""
 import json
+import os
 
 import torch
 
@@ -77,9 +78,51 @@ def main(argv=None):
     return text_main(argv, model=MODEL)
 
 
+# Opt in on machines with enough headroom to keep a temporary CUDA copy
+# of the mapped expert codes instead of transferring them on every token.
+_CACHE_MAPPED = os.getenv("INKLING_BASE_CACHE_MAPPED") == "1"
+
+
+class _StagedProjection(torch.nn.Module):
+    """Reuse the packed bytes. The native decoder still selects and unpacks each expert."""
+
+    def __init__(self, projection):
+        super().__init__()
+        self.projection = projection
+        for name in ("weight_codes", "scale_codes"):
+            self.register_buffer(name, getattr(projection, name).to(projection.device), persistent=False)
+
+    def staged(self, selected, indices):
+        return self.weight_codes, self.scale_codes, self.projection.factors, selected
+
+    def decode(self, *args, **kwargs):
+        return self.projection.decode(*args, **kwargs)
+
+
+def _cache_mapped(runtime):
+    device = runtime.device
+    free, total = torch.cuda.mem_get_info(device)
+    cap = int(torch.cuda.get_per_process_memory_fraction(device) * total)
+    # Preserve the device admission reserve and leave room for long prompts,
+    # optimizer states, checkpoint recomputation and allocator fragmentation.
+    gib = 2 ** 30
+    available = min(free - 5 * gib, cap - torch.cuda.memory_reserved(device))
+    layers = [layer.mlp.experts for layer in runtime.model.model.layers if not layer.mlp.experts.resident]
+    needed = sum(p.weight_codes.nbytes + p.scale_codes.nbytes for layer in layers for p in (layer.gate_up, layer.down))
+    if available < needed + 8 * gib:
+        return 0
+    for layer in layers:
+        layer.gate_up = _StagedProjection(layer.gate_up).eval()
+        layer.down = _StagedProjection(layer.down).eval()
+    return len(layers)
+
+
 def load_model(snapshot):
     torch.set_num_threads(min(4, torch.get_num_threads()))
-    return InklingBaseModel(BaseRuntime(snapshot, "cuda:0"))
+    runtime = BaseRuntime(snapshot, "cuda:0")
+    if _CACHE_MAPPED:
+        _cache_mapped(runtime)
+    return InklingBaseModel(runtime)
 
 
 class PassageEnd(StoppingCriteria):
@@ -224,7 +267,7 @@ class InklingBaseModel(InklingVibeModel):
 
 BACKEND = TextBackend(
     load=load_model, recipe=TextRecipe(448, 1024, 1, 0.00075, 0.009),
-    gpu_limits=TextGpuLimits(20, 13, 40, 8), targets=TARGETS,
+    gpu_limits=TextGpuLimits(28 if _CACHE_MAPPED else 20, 13, 40, 8), targets=TARGETS,
     formulation_targets=TARGETS, formulation_target_history=(READOUT_TARGETS,),
     writer_target="Inkling 2 Mini Base",
     writer_model_env="INKLING_BASE_PROMPT_MODEL", completion=PROMPTS,

@@ -84,6 +84,13 @@ budget. The runtime processes long prefixes in 512-token chunks. Most
 interview answers stop at a line break or the end of a sentence. The built-in
 questions use speaker labels to make the intended continuation clearer.
 
+On a large GPU, set `INKLING_BASE_CACHE_MAPPED=1` before starting the
+Base worker to reuse the exact packed expert codes on CUDA across tokens.
+This option raises the allocator ceiling from 20 to 28 GiB. It keeps the
+same mapped checkpoint and decoder and skips the cache if the staging
+space plus 8 GiB of working memory would exceed the allocator budget or
+consume the 5 GiB device reserve. The default keeps the smaller footprint.
+
 With `NANOGPT_API_KEY` set, train a new adapter using the shared writer and
 judge. Override the writer with `INKLING_BASE_PROMPT_MODEL`. The writer
 supplies worked examples on unrelated topics. Examples condition the
