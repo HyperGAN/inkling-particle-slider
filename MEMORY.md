@@ -21,3 +21,39 @@ tokens. The LR panel uses at most 16 new tokens. The fully resident A6000 search
 
 The routed bullet-margin screen used the fully resident profile and peaked at
 17.78 GiB of CUDA allocations across seven arms. [Working slider and measurements](docs/RESULTS.md).
+
+## Short Modal training and generation trials
+
+On 14 December 2026 each packed text model completed one 16-update Joint2
+fit on a private A10 worker with one physical CPU core and 6144 MiB of host
+memory. The requests and limits were equal. These are the smallest settings
+tested for this panel. No smaller GPU or longer fit was tested. Both runs
+used fully resident packed experts. The regular Vibe loader defaults to
+memory-mapped experts and has a different identity.
+
+| Model | App preparation | Submit to update 1 | Optimizer steps | Control and active generation | Peak device use | App USD |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mini | 144.9 s | 89.7 s | 427.3 s | 42.0 s | 18778 MiB | 0.17294 |
+| Mini Base | 146.7 s | 86.8 s | 357.6 s | 16.0 s | 18725 MiB | 0.13944 |
+
+The full app charge includes preparing weights, teachers, probes, backprop,
+export, reloading the saved particle adapter, one unloaded check and three
+matched pairs. Each greedy completion allowed 20 new tokens. Startup and
+optimizer times overlap at the first update. The device figures are sampled
+peaks with resident weights. The process mapped checkpoint pages and reached
+about 23 GiB RSS during loading, so the Modal setting cannot be used as a
+portable host-memory limit.
+
+[The catalog](docs/modal-boxes.json) binds each box to its exact model,
+runtime, optimizer and [prompt panel](docs/modal-prompts.json). The Mini
+download reproduces the original
+seven files. The loader still reports the release identity. Both trials used
+96 attention projections, a 1024-update schedule and ParticleGAN 0.18.0.
+
+**Behavioral result.** With RAW strength 2 the probability of starting with a
+dash increased on all six prompts. No emitted tokens changed. A separate
+replay used two of those prompts to choose a stronger setting for four new
+topics per model. Neither run switched to dash bullets. Mini Base sometimes
+returned just a list number. The stronger settings are excluded from the
+catalog and its prices. This test is independent of the released rank-eight
+dash-logit checkpoint.

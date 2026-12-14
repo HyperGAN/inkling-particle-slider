@@ -1,0 +1,163 @@
+{
+  "schema": "particle-slider-modal-boxes-v1",
+  "profiles": {
+    "inkling-2-mini": {
+      "workload": {
+        "checkpoint_sha256": "65e60f51aa1284d4fb022584908c315270334d991828bb774af60584523539d1",
+        "model_revision": "1fb4134b9a74f9681054f4ef82e4bf1f458a2337",
+        "trainer": "native-text-response",
+        "formulation": "particle-joint2-r16-v1",
+        "precision": "packed-bf16",
+        "storage": "resident",
+        "size": 46,
+        "size_unit": "prompt_tokens",
+        "updates": 16,
+        "batch_size": 2,
+        "training_prompts": 4,
+        "sampling_steps": 20,
+        "horizon": 1024,
+        "seed": 1,
+        "rates": {
+          "g": 0.00075,
+          "d": 0.009,
+          "particle": 0.03
+        },
+        "targets": 96,
+        "sampling": {
+          "adapter": "particle",
+          "pairs": 3,
+          "strength": 2.0,
+          "unloaded_controls": 1,
+          "max_prompt_tokens": 21,
+          "decoding": "greedy",
+          "max_new_tokens": 20
+        },
+        "panel_sha256": "b66d158c66cd986d0860f516e2fc95b3d7b9991dd738b6325d3ed4f2e50b7999",
+        "runtime_sha256": "9b265a89c673cbc7702cc5854b41a78cae7523efb542a76f393f0fc025684e0b",
+        "native_implementation_sha256": "165aedf3c93cd3853ad0e98c691ab7945419caf06cfc00d400f11f6031ef4c87"
+      },
+      "box": {
+        "gpu": "A10",
+        "cpu": 1,
+        "memory": 6144
+      },
+      "measurement": {
+        "schema": "particle-slider-paired-measurement-v1",
+        "profile_sha256": "f7788d65b9b828c62722799acf9a4137df139c07f33f557676c4b4e2288320be",
+        "adapter_sha256": "17193c9a599541abb1ef442adaffba63e0e4625bc6b0fd416ba209ec8f9672e9",
+        "first_update_seconds": 89.727,
+        "app_setup_seconds": 144.874,
+        "launcher_to_first_seconds": 234.601,
+        "app_usd": 0.17293526,
+        "phases": {
+          "setup": {
+            "seconds": 45.22,
+            "device_peak_mib": 18778,
+            "allocated_peak_mib": 18122,
+            "reserved_peak_mib": 18482
+          },
+          "training": {
+            "seconds": 458.877,
+            "device_peak_mib": 18778,
+            "allocated_peak_mib": 18387,
+            "reserved_peak_mib": 18482
+          },
+          "control": {
+            "seconds": 19.726,
+            "device_peak_mib": 18760,
+            "allocated_peak_mib": 18286,
+            "reserved_peak_mib": 18464
+          },
+          "attached": {
+            "seconds": 22.309,
+            "device_peak_mib": 18760,
+            "allocated_peak_mib": 18286,
+            "reserved_peak_mib": 18464
+          }
+        },
+        "backprop_seconds": 427.34,
+        "worker_seconds": 550.349,
+        "date_utc": "2026-12-14"
+      }
+    },
+    "inkling-2-mini-base": {
+      "workload": {
+        "checkpoint_sha256": "7a728d33fe4b5f3a385ba147330cbbf57590419eb2c11eab6af85d04656480b0",
+        "model_revision": "b733a3f3232b24bf3f8015d80ca16705d972d40a",
+        "trainer": "native-text-response",
+        "formulation": "particle-joint2-r16-v1",
+        "precision": "packed-bf16",
+        "storage": "resident",
+        "size": 54,
+        "size_unit": "prompt_tokens",
+        "updates": 16,
+        "batch_size": 2,
+        "training_prompts": 4,
+        "sampling_steps": 20,
+        "horizon": 1024,
+        "seed": 1,
+        "rates": {
+          "g": 0.00075,
+          "d": 0.009,
+          "particle": 0.03
+        },
+        "targets": 96,
+        "sampling": {
+          "adapter": "particle",
+          "pairs": 3,
+          "strength": 2.0,
+          "unloaded_controls": 1,
+          "max_prompt_tokens": 12,
+          "decoding": "greedy",
+          "max_new_tokens": 20
+        },
+        "panel_sha256": "6f69430cab999637b6d5b166e7a0dd026c217f7bbbfed465c2d280a40f665661",
+        "runtime_sha256": "9b265a89c673cbc7702cc5854b41a78cae7523efb542a76f393f0fc025684e0b",
+        "native_implementation_sha256": "2cadf350536fdd144182dbbb7c05435911e4e3e37863ad4661cd098142f45c07"
+      },
+      "box": {
+        "gpu": "A10",
+        "cpu": 1,
+        "memory": 6144
+      },
+      "measurement": {
+        "schema": "particle-slider-paired-measurement-v1",
+        "profile_sha256": "94583550ce5cc849349560a481460fd6a1d18603526bf8744dfe8c2522ce1443",
+        "adapter_sha256": "9c5ed9335b1b139b26d7ceecbe18a21a3c588e568b2d8cef114fc8e399c04bd9",
+        "first_update_seconds": 86.76,
+        "app_setup_seconds": 146.691,
+        "launcher_to_first_seconds": 233.451,
+        "app_usd": 0.13944159,
+        "phases": {
+          "setup": {
+            "seconds": 46.788,
+            "device_peak_mib": 18725,
+            "allocated_peak_mib": 18122,
+            "reserved_peak_mib": 18430
+          },
+          "training": {
+            "seconds": 385.056,
+            "device_peak_mib": 18725,
+            "allocated_peak_mib": 18342,
+            "reserved_peak_mib": 18430
+          },
+          "control": {
+            "seconds": 7.901,
+            "device_peak_mib": 18715,
+            "allocated_peak_mib": 18281,
+            "reserved_peak_mib": 18420
+          },
+          "attached": {
+            "seconds": 8.085,
+            "device_peak_mib": 18715,
+            "allocated_peak_mib": 18281,
+            "reserved_peak_mib": 18420
+          }
+        },
+        "backprop_seconds": 357.626,
+        "worker_seconds": 452.513,
+        "date_utc": "2026-12-14"
+      }
+    }
+  }
+}
