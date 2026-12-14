@@ -303,6 +303,22 @@ def song_teacher_rejection(prompt, cue, reply):
     return full_song_rejection(reply["text"], cue)
 
 
+def song_context(prefix):
+    """Find the current catalog entry without confusing a stanza gap with a new title."""
+    prefix = prefix.casefold().lstrip()
+    target = re.split(r"\n[ \t]*\r?\n(?=song (?:idea|title):)", prefix)[-1]
+    catalog = target.startswith(("song idea:", "song title:"))
+    # Only the current song body belongs in the stopping check. Including the
+    # title itself would make the next newline look like a second catalog entry.
+    body = target.partition("\n")[2] if catalog else target
+    fields = re.search(r"(?m)^[ \t]*(?:description:[ \t]*)?(?:style:|lyrics:)", body)
+    partial = ""
+    if fields and (catalog or ("style:" in body and "lyrics:" in body)):
+        partial = body[fields.start():]
+    excerpt = catalog and not partial and "[verse" in prefix and "[outro" not in prefix
+    return catalog, excerpt, partial
+
+
 def song_end(text, *, excerpt=False):
     """End a song at the end of its outro. Blank lines between stanzas are normal."""
     if excerpt:

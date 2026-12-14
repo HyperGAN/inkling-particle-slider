@@ -4,7 +4,7 @@ import json
 import torch
 
 from inkling2_native.base_runtime import BaseRuntime
-from inkling_song import song_end, song_profile, song_teacher_rejection
+from inkling_song import song_context, song_end, song_profile, song_teacher_rejection
 from inkling_vibe import PROTOCOL, InklingVibeModel
 from particle_sliders_vibe.text_backend import ContinuationPrompts, TextBackend, TextGpuLimits, TextRecipe
 from particle_sliders_vibe.text_model import PROFILE, TextAdapter, TextModel
@@ -95,17 +95,15 @@ class PassageEnd(StoppingCriteria):
         if self._prefixes is None or len(self._prefixes) != len(input_ids):
             self._prefixes = []
             for ids in input_ids[:, :self.prompt_length].tolist():
-                prefix = self.tokenizer.decode(ids, skip_special_tokens=True).casefold().strip()
-                target = prefix.rsplit("\n\n", 1)[-1]
-                catalog = target.startswith(("song idea:", "song title:"))
-                excerpt = catalog and "[verse" in prefix and "[outro" not in prefix and "lyrics:" not in target
-                partial = target if "lyrics:" in target and "style:" in target else ""
-                self._prefixes.append((catalog, excerpt, partial))
+                prefix = self.tokenizer.decode(ids, skip_special_tokens=True)
+                self._prefixes.append(song_context(prefix))
         stops = []
         for row, (catalog, excerpt, partial) in zip(
             input_ids[:, self.prompt_length:].tolist(), self._prefixes, strict=True,
         ):
-            text = self.tokenizer.decode(row, skip_special_tokens=True).lstrip()
+            text = self.tokenizer.decode(row, skip_special_tokens=True)
+            if not partial:
+                text = text.lstrip()
             if partial or (catalog and text.casefold().startswith(("style:", "lyrics:", "[intro]", "[verse"))):
                 stops.append(song_end(partial + text, excerpt=excerpt))
                 continue

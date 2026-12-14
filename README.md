@@ -109,8 +109,9 @@ Song idea: "The Broken Lift"
 Description:
 ```
 
-A song can continue across blank lines between sections and end after the
-outro. The token limit is a ceiling. A model can still produce a short prose
+You can also paste a partially written entry after `Description:`, starting
+with `Style:` and then `Lyrics:`. Blank lines between stanzas are fine. The
+model can continue to the end of the outro. The token limit is a ceiling. A model can still produce a short prose
 description or stop early, so compare replies with the slider on and off.
 
 ```bash

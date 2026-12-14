@@ -245,3 +245,35 @@ def test_verse_variation_applies_after_the_prefix_and_only_inside_verses():
     for heading in ("[Chorus]", "[Final Chorus]", "[Outro]", "[Bridge]"):
         assert allowed(body + heading + "\nI was waiting by the doo", "r")
     assert allowed(body + "[Verse 2]\nSomething changed\n[Choru", "s")
+
+
+@pytest.mark.parametrize("split", ["Style:", "Lyrics:", "[Verse 1]", "[Verse 2]", "[Outro]"])
+def test_resume_partial_song_across_blank_lines_without_counting_its_title_as_a_new_entry(split):
+    tokenizer = SimpleNamespace(decode=lambda ids, **_: "".join(map(chr, ids)))
+    offset = SONG.index(split) + len(split)
+    for prefill in (song_prefix("The Ferry") + " ", song_prefix("A") + " " + SONG + "\n\n" + song_prefix("B") + " "):
+        prefix = prefill + SONG[:offset]
+        stop = PassageEnd(tokenizer, len(prefix))
+        def finished(suffix):
+            return stop(torch.tensor([list(map(ord, prefix + suffix))]), None).item()
+
+        continuation = SONG[offset:]
+        for i, ch in enumerate(continuation):
+            if ch == "\n":
+                assert not finished(continuation[:i+1])
+        assert finished(continuation + "\n\n")
+        assert finished(continuation + "\nSong idea:")
+
+
+def test_long_lyric_continuation_passes_old_budgets_and_ends_only_after_the_outro():
+    tokenizer = SimpleNamespace(decode=lambda ids, **_: "".join(map(chr, ids)))
+    prefix = "Style: A slow duet.\nLyrics:\n[Intro]\nA cold wave\n\n[Verse 1]\n"
+    stop = PassageEnd(tokenizer, len(prefix))
+    body = "".join(f"We found the number {i} on the door\n" for i in range(430))
+    assert 12_000 < len(body) < 16_300
+    def finished(suffix):
+        return stop(torch.tensor([list(map(ord, prefix + suffix))]), None).item()
+
+    assert not finished(body)
+    assert not finished(body + "\n[Outro]\nI took the last one home\n")
+    assert finished(body + "\n[Outro]\nI took the last one home\n\n")
