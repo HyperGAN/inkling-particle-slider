@@ -67,8 +67,8 @@ configuration and end token from the chat model. Install the same `vibe`
 package in a separate Linux Python 3.12 CUDA environment with Torch 2.13.
 The Base plugin uses the existing packed three-pass tower, memory-mapped
 expert placement and 96 joint2 projection targets for regular training.
-New fits use ParticleGAN 0.18.0 with Unified v20. The loader also replays
-0.17.0 Base exports using the geometry saved with the weights.
+New fits use ParticleGAN 0.18.1 with Unified v20. The loader also replays
+0.17.0 and 0.18.0 Base exports using the geometry saved with the weights.
 
 ```bash
 python -m pip install ./vibe
@@ -110,7 +110,7 @@ A saved merge needs matching placements across its sources.
 
 ## Train a slider from a phrase
 
-The separate `vibe` package runs the shared text `--vibe` workflow on Inkling’s frozen three-pass CUDA model and trains with stock Unified v20 from ParticleGAN 0.18.0. Start in a separate Python 3.12 environment, install a CUDA build of Torch 2.13, and install the product from this checkout.
+The separate `vibe` package runs the shared text `--vibe` workflow on Inkling’s frozen three-pass CUDA model and trains with stock Unified v20 from ParticleGAN 0.18.1. Start in a separate Python 3.12 environment, install a CUDA build of Torch 2.13, and install the product from this checkout.
 
 ```sh
 python -m pip install ./vibe

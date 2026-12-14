@@ -30,9 +30,10 @@ def tower(layers=2):
 
 
 @pytest.mark.parametrize("release, formulation", [("0.16.2", CYCLE28_PROFILE), ("0.17.0", CYCLE28_PROFILE),
-                                                  ("0.17.0", PROFILE), ("0.18.0", CYCLE28_PROFILE), ("0.18.0", PROFILE)])
+                                                  ("0.17.0", PROFILE), ("0.18.0", CYCLE28_PROFILE), ("0.18.0", PROFILE),
+                                                  ("0.18.1", CYCLE28_PROFILE), ("0.18.1", PROFILE)])
 def test_paired_raw_replays_on_current_runtime(tmp_path, release, formulation):
-    assert version("particlegan") == "0.18.0"
+    assert version("particlegan") == "0.18.1"
     t = tower()
     model = nn.Module()
     model.model = t
@@ -160,7 +161,7 @@ def test_base_merge_preserves_calibrated_signed_weights_on_all_native_targets(tm
         host.mixer.close()
 
 
-@pytest.mark.parametrize("release", ["0.17.0", "0.18.0"])
+@pytest.mark.parametrize("release", ["0.17.0", "0.18.0", "0.18.1"])
 @torch.no_grad()
 def test_base_readout_isolated_on_raw_load_and_merged_replay(tmp_path, release):
     from inkling_base import BASE_SOURCE_017, BASE_SOURCE_018, READOUT, READOUT_TARGETS
