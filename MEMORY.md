@@ -24,17 +24,23 @@ The routed bullet-margin screen used the fully resident profile and peaked at
 
 ## Short Modal training and generation trials
 
-On 14 December 2026 each packed text model completed one 16-update Joint2
-fit on a private A10 worker with one physical CPU core and 6144 MiB of host
-memory. The requests and limits were equal. These are the smallest settings
-tested for this panel. No smaller GPU or longer fit was tested. Both runs
-used fully resident packed experts. The regular Vibe loader defaults to
-memory-mapped experts and has a different identity.
+On 14 December 2026 each packed model completed a 16-update Joint2 fit
+and saved particle replay on a private **A10 with one physical CPU core
+and 3072 MiB of host memory**. The requests and limits were equal. Both
+2560 MiB attempts timed out. These trials used fully resident packed
+experts. The regular Vibe loader defaults to memory-mapped experts and
+has a different identity.
 
 | Model | App preparation | Submit to update 1 | Optimizer steps | Control and active generation | Peak device use | App USD |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Mini | 144.9 s | 89.7 s | 427.3 s | 42.0 s | 18778 MiB | 0.17294 |
-| Mini Base | 146.7 s | 86.8 s | 357.6 s | 16.0 s | 18725 MiB | 0.13944 |
+| Mini | 2.46 s | 205.17 s | 421.89 s | 40.13 s | 18777 MiB | 0.16215 |
+| Mini Base | 2.38 s | 149.44 s | 354.97 s | 15.48 s | 18727 MiB | 0.13521 |
+
+The 3, 3.5, 4 and 6 GiB fits returned the same RAW and generated tokens
+for each model. Dispatch accounted for 113.80 seconds on Mini and 59.22 on
+Mini Base at 3 GiB. For a lower measured charge and faster start, Mini
+took 92.40 seconds to the first update at 4 GiB ($0.15702) and Mini Base
+took 86.07 seconds at 3.5 GiB ($0.12563). Queueing can change these rankings.
 
 The full app charge includes preparing weights, teachers, probes, backprop,
 export, reloading the saved particle adapter, one unloaded check and three
@@ -50,13 +56,27 @@ download reproduces the original
 seven files. The loader still reports the release identity. Both trials used
 96 attention projections, a 1024-update schedule and ParticleGAN 0.18.0.
 
-**Behavioral result.** With RAW strength 2 the probability of starting with a
-dash increased on all six prompts. No emitted tokens changed. A separate
-replay used two of those prompts to choose a stronger setting for four new
-topics per model. Neither run switched to dash bullets. Mini Base sometimes
-returned just a list number. The stronger settings are excluded from the
-catalog and its prices. This test is independent of the released rank-eight
-dash-logit checkpoint.
+With RAW strength 2, dash probability rose on all six prompts across
+the two Joint2 jobs. Neither model changed any emitted tokens.
+
+### Separate 32-update Cycle28 check
+
+The [additional fits and replies](docs/modal-dash-checks.json) used eight
+teacher prompts, chose strength 8 by training-set dash probability and
+allowed 28 new tokens. A second worker loaded each saved slider for six
+more unseen prompts. No zero-strength reply started with a dash.
+
+| Model | First panel starting with a dash | Fresh replay starting with a dash | Exactly three formatted lines on fresh replay | Fit app + fresh replay app |
+| --- | ---: | ---: | ---: | ---: |
+| Mini | 6/6 | 5/6 | 1/6 | $0.33536 + $0.05011 |
+| Mini Base | 6/6 | 6/6 | 0/6 | $0.36476 + $0.03364 |
+
+On the fresh panel a lower dose chosen on training prompts gave Mini
+three exact lists at strength 4. Mini Base started all six replies with
+a dash at strength 2, but its native [PassageEnd](vibe/inkling_base.py)
+stops at the first newline. The evidence supports steering the first token.
+It does not establish reliable list formatting. These experiments are
+independent of the released rank-eight dash-logit checkpoint.
 
 ## Worker cost through saved slider replay
 
@@ -67,8 +87,8 @@ are already included in the app charge.
 
 | Profile | GPU, host GiB | App setup + time to first update | Fit USD | Replay USD | App USD |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `inkling-2-mini` | A10, 6 | 234.601 s | 0.12883 | 0.01267 | 0.17294 |
-| `inkling-2-mini-base` | A10, 6 | 233.451 s | 0.10781 | 0.00482 | 0.13944 |
+| `inkling-2-mini` | A10, 3 | 207.629 s | 0.12438 | 0.01183 | 0.16215 |
+| `inkling-2-mini-base` | A10, 3 | 151.816 s | 0.10465 | 0.00456 | 0.13521 |
 
 Fit covers the timed optimizer updates.
 Replay includes matched controls and generation with the saved particle adapter.

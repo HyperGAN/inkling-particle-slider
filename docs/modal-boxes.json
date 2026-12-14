@@ -2,6 +2,11 @@
   "schema": "particle-slider-modal-boxes-v1",
   "profiles": {
     "inkling-2-mini": {
+      "box": {
+        "gpu": "A10",
+        "cpu": 1,
+        "memory": 3072
+      },
       "workload": {
         "checkpoint_sha256": "65e60f51aa1284d4fb022584908c315270334d991828bb774af60584523539d1",
         "model_revision": "1fb4134b9a74f9681054f4ef82e4bf1f458a2337",
@@ -36,53 +41,76 @@
         "runtime_sha256": "9b265a89c673cbc7702cc5854b41a78cae7523efb542a76f393f0fc025684e0b",
         "native_implementation_sha256": "165aedf3c93cd3853ad0e98c691ab7945419caf06cfc00d400f11f6031ef4c87"
       },
-      "box": {
-        "gpu": "A10",
-        "cpu": 1,
-        "memory": 6144
-      },
       "measurement": {
         "schema": "particle-slider-paired-measurement-v1",
-        "profile_sha256": "f7788d65b9b828c62722799acf9a4137df139c07f33f557676c4b4e2288320be",
+        "profile_sha256": "1ddeecb462594029eeeaf5f97449a5154a78702be66a1cb949f1dadf955abf71",
         "adapter_sha256": "17193c9a599541abb1ef442adaffba63e0e4625bc6b0fd416ba209ec8f9672e9",
-        "first_update_seconds": 89.727,
-        "app_setup_seconds": 144.874,
-        "launcher_to_first_seconds": 234.601,
-        "app_usd": 0.17293526,
+        "first_update_seconds": 205.1723,
+        "app_setup_seconds": 2.4566,
+        "launcher_to_first_seconds": 207.6289,
+        "worker_seconds": 548.7177,
+        "app_usd": 0.16214883,
+        "worker_hour_usd": 1.0613,
+        "backprop_seconds": 421.8918,
+        "backprop_timer": "optimizer",
+        "date_utc": "2026-12-14",
         "phases": {
           "setup": {
-            "seconds": 45.22,
-            "device_peak_mib": 18778,
-            "allocated_peak_mib": 18122,
-            "reserved_peak_mib": 18482
+            "seconds": 50.3149,
+            "device_peak_mib": 18777,
+            "reserved_peak_mib": 18480,
+            "allocated_peak_mib": 18122
           },
           "training": {
-            "seconds": 458.877,
-            "device_peak_mib": 18778,
-            "allocated_peak_mib": 18387,
-            "reserved_peak_mib": 18482
+            "seconds": 453.806,
+            "device_peak_mib": 18777,
+            "reserved_peak_mib": 18480,
+            "allocated_peak_mib": 18387
           },
           "control": {
-            "seconds": 19.726,
-            "device_peak_mib": 18760,
-            "allocated_peak_mib": 18286,
-            "reserved_peak_mib": 18464
+            "seconds": 19.0495,
+            "device_peak_mib": 18755,
+            "reserved_peak_mib": 18458,
+            "allocated_peak_mib": 18286
           },
           "attached": {
-            "seconds": 22.309,
-            "device_peak_mib": 18760,
-            "allocated_peak_mib": 18286,
-            "reserved_peak_mib": 18464
+            "seconds": 21.0824,
+            "device_peak_mib": 18755,
+            "reserved_peak_mib": 18458,
+            "allocated_peak_mib": 18286
           }
-        },
-        "backprop_seconds": 427.34,
-        "worker_seconds": 550.349,
-        "date_utc": "2026-12-14",
-        "backprop_timer": "optimizer",
-        "worker_hour_usd": 1.0853
+        }
+      },
+      "evidence": {
+        "trial": "im-a10-06",
+        "scope": "measured_workload",
+        "peak_basis": "sampled_device_mib",
+        "screen": "text_fail",
+        "changed": 0,
+        "pairs": 3,
+        "neutral_checks": 1,
+        "attached_samples": 3,
+        "fresh": 3,
+        "control_exact": 0,
+        "active_exact": 0,
+        "teacher_s": 10.6941,
+        "fit_phase_s": 443.1119,
+        "replay_s": 40.1319,
+        "active_s": 20.7618,
+        "worker_first_s": 91.3719,
+        "dispatch_s": 113.8004,
+        "backprop_worker_usd": 0.12437605,
+        "replay_worker_usd": 0.01183111,
+        "fit_replay_worker_usd": 0.13620715,
+        "receipt_sha256": "23a62ef5ef1854a5511c45847f03f6e756229333bdebb5bb2e614544a1fa469a"
       }
     },
     "inkling-2-mini-base": {
+      "box": {
+        "gpu": "A10",
+        "cpu": 1,
+        "memory": 3072
+      },
       "workload": {
         "checkpoint_sha256": "7a728d33fe4b5f3a385ba147330cbbf57590419eb2c11eab6af85d04656480b0",
         "model_revision": "b733a3f3232b24bf3f8015d80ca16705d972d40a",
@@ -117,50 +145,68 @@
         "runtime_sha256": "9b265a89c673cbc7702cc5854b41a78cae7523efb542a76f393f0fc025684e0b",
         "native_implementation_sha256": "2cadf350536fdd144182dbbb7c05435911e4e3e37863ad4661cd098142f45c07"
       },
-      "box": {
-        "gpu": "A10",
-        "cpu": 1,
-        "memory": 6144
-      },
       "measurement": {
         "schema": "particle-slider-paired-measurement-v1",
-        "profile_sha256": "94583550ce5cc849349560a481460fd6a1d18603526bf8744dfe8c2522ce1443",
+        "profile_sha256": "00899f1ef6d0c076fa395446ea69e8243f3223ee6ce21eb5121ddf6c8bcfdf3e",
         "adapter_sha256": "9c5ed9335b1b139b26d7ceecbe18a21a3c588e568b2d8cef114fc8e399c04bd9",
-        "first_update_seconds": 86.76,
-        "app_setup_seconds": 146.691,
-        "launcher_to_first_seconds": 233.451,
-        "app_usd": 0.13944159,
+        "first_update_seconds": 149.4395,
+        "app_setup_seconds": 2.3762,
+        "launcher_to_first_seconds": 151.8157,
+        "worker_seconds": 455.488,
+        "app_usd": 0.13521012,
+        "worker_hour_usd": 1.0613,
+        "backprop_seconds": 354.9668,
+        "backprop_timer": "optimizer",
+        "date_utc": "2026-12-14",
         "phases": {
           "setup": {
-            "seconds": 46.788,
-            "device_peak_mib": 18725,
-            "allocated_peak_mib": 18122,
-            "reserved_peak_mib": 18430
+            "seconds": 52.4952,
+            "device_peak_mib": 18727,
+            "reserved_peak_mib": 18430,
+            "allocated_peak_mib": 18122
           },
           "training": {
-            "seconds": 385.056,
-            "device_peak_mib": 18725,
-            "allocated_peak_mib": 18342,
-            "reserved_peak_mib": 18430
+            "seconds": 383.1191,
+            "device_peak_mib": 18727,
+            "reserved_peak_mib": 18430,
+            "allocated_peak_mib": 18342
           },
           "control": {
-            "seconds": 7.901,
-            "device_peak_mib": 18715,
-            "allocated_peak_mib": 18281,
-            "reserved_peak_mib": 18420
+            "seconds": 7.5825,
+            "device_peak_mib": 18717,
+            "reserved_peak_mib": 18420,
+            "allocated_peak_mib": 18281
           },
           "attached": {
-            "seconds": 8.085,
-            "device_peak_mib": 18715,
-            "allocated_peak_mib": 18281,
-            "reserved_peak_mib": 18420
+            "seconds": 7.8964,
+            "device_peak_mib": 18717,
+            "reserved_peak_mib": 18420,
+            "allocated_peak_mib": 18281
           }
-        },
-        "backprop_seconds": 357.626,
-        "worker_seconds": 452.513,
-        "date_utc": "2026-12-14",
-        "backprop_timer": "optimizer",
-        "worker_hour_usd": 1.0853
+        }
+      },
+      "evidence": {
+        "trial": "ib-a10-06",
+        "scope": "measured_workload",
+        "peak_basis": "sampled_device_mib",
+        "screen": "text_fail",
+        "changed": 0,
+        "pairs": 3,
+        "neutral_checks": 1,
+        "attached_samples": 3,
+        "fresh": 3,
+        "control_exact": 0,
+        "active_exact": 0,
+        "teacher_s": 10.0767,
+        "fit_phase_s": 373.0424,
+        "replay_s": 15.4788,
+        "active_s": 7.6304,
+        "worker_first_s": 90.2181,
+        "dispatch_s": 59.2215,
+        "backprop_worker_usd": 0.10464618,
+        "replay_worker_usd": 0.00456324,
+        "fit_replay_worker_usd": 0.10920942,
+        "receipt_sha256": "78f49550cb5020a695cf07aed34086c752ca2be5fdd2bf77bf5638643d9d4cbe"
       }
     }
   }

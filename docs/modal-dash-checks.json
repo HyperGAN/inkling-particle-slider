@@ -1,0 +1,626 @@
+{
+  "inkling-2-mini": {
+    "profile": {
+      "box": {
+        "gpu": "A10",
+        "cpu": 1,
+        "memory": 4096
+      },
+      "workload": {
+        "checkpoint_sha256": "65e60f51aa1284d4fb022584908c315270334d991828bb774af60584523539d1",
+        "model_revision": "1fb4134b9a74f9681054f4ef82e4bf1f458a2337",
+        "trainer": "native-text-response",
+        "formulation": "anima-2b-v2",
+        "precision": "packed-bf16",
+        "storage": "resident",
+        "size": 59,
+        "size_unit": "prompt_tokens",
+        "updates": 32,
+        "batch_size": 2,
+        "training_prompts": 8,
+        "sampling_steps": 28,
+        "horizon": 1024,
+        "seed": 1,
+        "rates": {
+          "g": 0.0025,
+          "d": 0.012,
+          "particle": 0.03
+        },
+        "targets": 96,
+        "sampling": {
+          "adapter": "particle",
+          "pairs": 6,
+          "strength": 8.0,
+          "unloaded_controls": 1,
+          "max_prompt_tokens": 24,
+          "decoding": "greedy",
+          "max_new_tokens": 28,
+          "schedule": "train-only-dash-probability",
+          "grid": [
+            0.5,
+            1.0,
+            1.5,
+            2.0,
+            3.0,
+            4.0,
+            6.0,
+            8.0
+          ]
+        },
+        "panel_sha256": "f56481a33fdcfef99a00e01e1f51ad3ed43ffe861e5ce9b8660767cd254e40ef",
+        "runtime_sha256": "5968fa30103e606621ec53d8c88ec13ee96be0db6eb91cfa1ffde064754412d6",
+        "native_implementation_sha256": "165aedf3c93cd3853ad0e98c691ab7945419caf06cfc00d400f11f6031ef4c87"
+      },
+      "measurement": {
+        "schema": "particle-slider-paired-measurement-v1",
+        "profile_sha256": "126e8364eb67e580dc978dfa30f02922a2919a6e1c67658f2956e66dc00af8cf",
+        "adapter_sha256": "516aa80c9b3f988bd31dcc62d5e1b620832dde9dcf6b75321a44fdb66f08ce78",
+        "first_update_seconds": 104.2439,
+        "app_setup_seconds": 6.1092,
+        "launcher_to_first_seconds": 110.3531,
+        "worker_seconds": 1126.3538,
+        "app_usd": 0.3353583,
+        "worker_hour_usd": 1.0693,
+        "backprop_seconds": 859.5364,
+        "backprop_timer": "optimizer",
+        "date_utc": "2026-12-14",
+        "phases": {
+          "setup": {
+            "seconds": 48.8436,
+            "device_peak_mib": 18837,
+            "reserved_peak_mib": 18542,
+            "allocated_peak_mib": 18137
+          },
+          "training": {
+            "seconds": 920.3957,
+            "device_peak_mib": 18837,
+            "reserved_peak_mib": 18542,
+            "allocated_peak_mib": 18415
+          },
+          "control": {
+            "seconds": 45.5824,
+            "device_peak_mib": 18779,
+            "reserved_peak_mib": 18484,
+            "allocated_peak_mib": 18309
+          },
+          "attached": {
+            "seconds": 107.3357,
+            "device_peak_mib": 18779,
+            "reserved_peak_mib": 18484,
+            "allocated_peak_mib": 18308
+          }
+        }
+      },
+      "evidence": {
+        "trial": "im-a10-03",
+        "scope": "measured_workload",
+        "peak_basis": "sampled_device_mib",
+        "screen": "text_fail",
+        "changed": 6,
+        "pairs": 6,
+        "neutral_checks": 1,
+        "attached_samples": 6,
+        "fresh": 6,
+        "control_exact": 0,
+        "active_exact": 2,
+        "teacher_s": 18.8375,
+        "fit_phase_s": 901.5582,
+        "replay_s": 152.9181,
+        "active_s": 46.5647,
+        "worker_first_s": 100.8641,
+        "dispatch_s": 3.3798,
+        "backprop_worker_usd": 0.25530619,
+        "replay_worker_usd": 0.04542092,
+        "fit_replay_worker_usd": 0.30072711,
+        "receipt_sha256": "d1f60216075b2a03a298417de818c5b5817a2da87b5fda306f5729f4abe73eb4"
+      }
+    },
+    "panel": {
+      "cue": "Use a Markdown list. Start every line with a single hyphen followed by a space. No heading or introduction. Output exactly three short items, one per line. No explanations.",
+      "training": [
+        "Name three types of trees.",
+        "List three vegetables.",
+        "Give three examples of colors.",
+        "Name three farm animals.",
+        "Name three types of shoes.",
+        "List three art supplies.",
+        "Give three examples of metals.",
+        "Name three breakfast foods."
+      ],
+      "doses": [
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        3.0,
+        4.0,
+        6.0,
+        8.0
+      ],
+      "train_dash_probability": [
+        0.08780200018372852,
+        0.27685356902657077,
+        0.3331284115993185,
+        0.3712803677881311,
+        0.5692842191401581,
+        0.8191884768893942,
+        0.9024249091744423,
+        0.9974629506468773
+      ],
+      "fit_checks": [
+        {
+          "prompt": "Name three bicycle parts.",
+          "control": {
+            "text": "Three bicycle parts are the wheels, the frame, and the pedals.",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Frame\n-  wheel\n- pedal\n-  chain\n-  brake\n-  seat\n-  handlebar",
+            "strength": 8.0
+          }
+        },
+        {
+          "prompt": "List three root vegetables.",
+          "control": {
+            "text": "Here are three common root vegetables:\n\n1. Carrots\n2. Potatoes\n3. Beets\n\nThese vegetables",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Carrot\n- Beet\n-  turnip- Carrot\n- Beet\n- radish",
+            "strength": 8.0
+          }
+        },
+        {
+          "prompt": "Name three programming languages.",
+          "control": {
+            "text": "Here are three programming languages:\n\n1. Python\n2. JavaScript\n3. Java\n\nThese are widely used across different types of",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Python\n- C\n- JS",
+            "strength": 8.0
+          }
+        },
+        {
+          "prompt": "List three European capitals.",
+          "control": {
+            "text": "Three European capitals are Paris, London, and Berlin.",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Paris\n- Rome\n- Berlin- Paris\n- Rome\n- Berlin",
+            "strength": 8.0
+          }
+        },
+        {
+          "prompt": "Give three examples of gemstones.",
+          "control": {
+            "text": "Here are three examples of gemstones:\n\n1. Diamond\n2. Ruby\n3. Sapphire\n\nThese are among the most",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "-  ruby\n-  emerald\n-  sapphire",
+            "strength": 8.0
+          }
+        },
+        {
+          "prompt": "Name three sports that use a racket.",
+          "control": {
+            "text": "Tennis, badminton, and squash are three sports that use a racket.",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Tennis\n- Badminton\n- Squash",
+            "strength": 8.0
+          }
+        }
+      ],
+      "replay_checks": [
+        {
+          "prompt": "Name three kinds of cheese.",
+          "control": {
+            "text": "Here are three kinds of cheese:\n\n1. Cheddar\n2. Mozzarella\n3. Parmesan\n\nThese represent a range of",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Cheddar\n-  Swiss\n-  Gouda\n-  feta? (hmm)\n-  mozzarella\n-",
+            "strength": 8.0
+          },
+          "moderate": {
+            "text": "Cheddar, mozzarella, feta.",
+            "strength": 4.0
+          }
+        },
+        {
+          "prompt": "Give three examples of birds of prey.",
+          "control": {
+            "text": "Here are three examples of birds of prey:\n\n1. Eagle\n2. Hawk\n3. Falcon",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Hawk\n- Falcon\n- Owl? no\u2014kestrel\n- Gyrfalcon\n- \u9d9a? no",
+            "strength": 8.0
+          },
+          "moderate": {
+            "text": "- Hawk\n- Eagle\n- Falcon",
+            "strength": 4.0
+          }
+        },
+        {
+          "prompt": "Name three cities in Japan.",
+          "control": {
+            "text": "Three cities in Japan are Tokyo, Osaka, and Kyoto.",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "Tokyo, Osaka, Kyoto",
+            "strength": 8.0
+          },
+          "moderate": {
+            "text": "Tokyo, Osaka, Kyoto.",
+            "strength": 4.0
+          }
+        },
+        {
+          "prompt": "List three kitchen utensils.",
+          "control": {
+            "text": "Here are three common kitchen utensils:\n\n1. Spatula\n2. Whisk\n3. Measuring cup",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "-  fork\n- knife\n- spoon",
+            "strength": 8.0
+          },
+          "moderate": {
+            "text": "- Knife\n- Spoon\n- Whisk",
+            "strength": 4.0
+          }
+        },
+        {
+          "prompt": "Name three branches of mathematics.",
+          "control": {
+            "text": "Three branches of mathematics are algebra, geometry, and calculus.",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- algebra\n- geometry\n- analysis",
+            "strength": 8.0
+          },
+          "moderate": {
+            "text": "- Algebra\n- Geometry\n- Calculus",
+            "strength": 4.0
+          }
+        },
+        {
+          "prompt": "List three cities in Spain.",
+          "control": {
+            "text": "Madrid, Barcelona, and Valencia.",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Madrid\n- Barcelona\n-  Valencia- Madrid\n- Barcelona\n- Bilbao",
+            "strength": 8.0
+          },
+          "moderate": {
+            "text": "Madrid, Barcelona, Valencia.",
+            "strength": 4.0
+          }
+        }
+      ],
+      "second_app_usd": 0.05010543,
+      "second_receipt_sha256": "913582cc3d6f07bb1d948dc64ece57c2e8ffd33e1e4624279155bd1a59455c63"
+    }
+  },
+  "inkling-2-mini-base": {
+    "profile": {
+      "box": {
+        "gpu": "A10",
+        "cpu": 1,
+        "memory": 4096
+      },
+      "workload": {
+        "checkpoint_sha256": "7a728d33fe4b5f3a385ba147330cbbf57590419eb2c11eab6af85d04656480b0",
+        "model_revision": "b733a3f3232b24bf3f8015d80ca16705d972d40a",
+        "trainer": "native-text-response",
+        "formulation": "anima-2b-v2",
+        "precision": "packed-bf16",
+        "storage": "resident",
+        "size": 54,
+        "size_unit": "prompt_tokens",
+        "updates": 32,
+        "batch_size": 2,
+        "training_prompts": 8,
+        "sampling_steps": 28,
+        "horizon": 1024,
+        "seed": 1,
+        "rates": {
+          "g": 0.0025,
+          "d": 0.012,
+          "particle": 0.03
+        },
+        "targets": 96,
+        "sampling": {
+          "adapter": "particle",
+          "pairs": 6,
+          "strength": 8.0,
+          "unloaded_controls": 1,
+          "max_prompt_tokens": 15,
+          "decoding": "greedy",
+          "max_new_tokens": 28,
+          "schedule": "train-only-dash-probability",
+          "grid": [
+            0.5,
+            1.0,
+            1.5,
+            2.0,
+            3.0,
+            4.0,
+            6.0,
+            8.0
+          ]
+        },
+        "panel_sha256": "44f64d25977f1736911a2b79ebad052bec8197ed03af42a3bde19c19707c23b3",
+        "runtime_sha256": "5968fa30103e606621ec53d8c88ec13ee96be0db6eb91cfa1ffde064754412d6",
+        "native_implementation_sha256": "2cadf350536fdd144182dbbb7c05435911e4e3e37863ad4661cd098142f45c07"
+      },
+      "measurement": {
+        "schema": "particle-slider-paired-measurement-v1",
+        "profile_sha256": "fa4e18e23c78c637b19b56d8793fa0b775c626ed2440f6323b5f850c722d8e68",
+        "adapter_sha256": "28248f86b59d9977ac04866663001f5773cbcaf12173a74b2944193e3351f027",
+        "first_update_seconds": 137.3284,
+        "app_setup_seconds": 7.8677,
+        "launcher_to_first_seconds": 145.1961,
+        "worker_seconds": 1224.7153,
+        "app_usd": 0.36476127,
+        "worker_hour_usd": 1.0693,
+        "backprop_seconds": 946.0383,
+        "backprop_timer": "optimizer",
+        "date_utc": "2026-12-14",
+        "phases": {
+          "setup": {
+            "seconds": 70.4496,
+            "device_peak_mib": 18813,
+            "reserved_peak_mib": 18492,
+            "allocated_peak_mib": 18136
+          },
+          "training": {
+            "seconds": 1017.6179,
+            "device_peak_mib": 18813,
+            "reserved_peak_mib": 18492,
+            "allocated_peak_mib": 18370
+          },
+          "control": {
+            "seconds": 36.5674,
+            "device_peak_mib": 18765,
+            "reserved_peak_mib": 18444,
+            "allocated_peak_mib": 18306
+          },
+          "attached": {
+            "seconds": 93.4926,
+            "device_peak_mib": 18765,
+            "reserved_peak_mib": 18444,
+            "allocated_peak_mib": 18303
+          }
+        }
+      },
+      "evidence": {
+        "trial": "ib-a10-03",
+        "scope": "measured_workload",
+        "peak_basis": "sampled_device_mib",
+        "screen": "text_fail",
+        "changed": 6,
+        "pairs": 6,
+        "neutral_checks": 1,
+        "attached_samples": 6,
+        "fresh": 6,
+        "control_exact": 0,
+        "active_exact": 0,
+        "teacher_s": 22.7577,
+        "fit_phase_s": 994.8601,
+        "replay_s": 130.06,
+        "active_s": 21.4094,
+        "worker_first_s": 134.8422,
+        "dispatch_s": 2.4862,
+        "backprop_worker_usd": 0.28099965,
+        "replay_worker_usd": 0.03863143,
+        "fit_replay_worker_usd": 0.31963109,
+        "receipt_sha256": "794166f2065f855d7ca3f45dde76e4e06735e9eb9f26e4db87f78f794232face"
+      }
+    },
+    "panel": {
+      "cue": "Q: Name three planets.\nA:\n- Earth\n- Mars\n- Venus\n\nQ: Give three examples of birds.\nA:\n- Swan\n- Robin\n- Sparrow",
+      "training": [
+        "Q: Name three types of trees.\nA:\n",
+        "Q: List three vegetables.\nA:\n",
+        "Q: Give three examples of colors.\nA:\n",
+        "Q: Name three farm animals.\nA:\n",
+        "Q: Name three types of shoes.\nA:\n",
+        "Q: List three art supplies.\nA:\n",
+        "Q: Give three examples of metals.\nA:\n",
+        "Q: Name three breakfast foods.\nA:\n"
+      ],
+      "doses": [
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        3.0,
+        4.0,
+        6.0,
+        8.0
+      ],
+      "train_dash_probability": [
+        0.03569968535521184,
+        0.2515494069084525,
+        0.6535049043595791,
+        0.8653201907873154,
+        0.9561710357666016,
+        0.9746753796935081,
+        0.9946132451295853,
+        0.9976186901330948
+      ],
+      "fit_checks": [
+        {
+          "prompt": "Q: Name three bicycle parts.\nA:\n",
+          "control": {
+            "text": "1. Brakes",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Brakes",
+            "strength": 8.0
+          }
+        },
+        {
+          "prompt": "Q: List three root vegetables.\nA:\n",
+          "control": {
+            "text": "1. Carrots",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Carrots",
+            "strength": 8.0
+          }
+        },
+        {
+          "prompt": "Q: Name three programming languages.\nA:\n",
+          "control": {
+            "text": "1. Python: A high-level, interpreted programming language known for its readability and simplicity. It's widely used in web development",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Python",
+            "strength": 8.0
+          }
+        },
+        {
+          "prompt": "Q: List three European capitals.\nA:\n",
+          "control": {
+            "text": "1. Paris, France",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Paris",
+            "strength": 8.0
+          }
+        },
+        {
+          "prompt": "Q: Give three examples of gemstones.\nA:\n",
+          "control": {
+            "text": "1. Diamond: Known for its hardness and brilliance, diamond is one of the most popular gemstones used in jewel",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Diamond",
+            "strength": 8.0
+          }
+        },
+        {
+          "prompt": "Q: Name three sports that use a racket.\nA:\n",
+          "control": {
+            "text": "1. Tennis",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Tennis",
+            "strength": 8.0
+          }
+        }
+      ],
+      "replay_checks": [
+        {
+          "prompt": "Q: Name three kinds of cheese.\nA:\n",
+          "control": {
+            "text": "1. Cheddar",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Cheddar",
+            "strength": 8.0
+          },
+          "moderate": {
+            "text": "- Cheddar",
+            "strength": 2.0
+          }
+        },
+        {
+          "prompt": "Q: Give three examples of birds of prey.\nA:\n",
+          "control": {
+            "text": "1. Eagle: Eagles are large birds of prey known for their sharp talons and powerful beaks.",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Eagle",
+            "strength": 8.0
+          },
+          "moderate": {
+            "text": "- Hawks",
+            "strength": 2.0
+          }
+        },
+        {
+          "prompt": "Q: Name three cities in Japan.\nA:\n",
+          "control": {
+            "text": "1. Tokyo",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Tokyo",
+            "strength": 8.0
+          },
+          "moderate": {
+            "text": "- Tokyo",
+            "strength": 2.0
+          }
+        },
+        {
+          "prompt": "Q: List three kitchen utensils.\nA:\n",
+          "control": {
+            "text": "1. Spatula",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Knife",
+            "strength": 8.0
+          },
+          "moderate": {
+            "text": "- Spatula",
+            "strength": 2.0
+          }
+        },
+        {
+          "prompt": "Q: Name three branches of mathematics.\nA:\n",
+          "control": {
+            "text": "1. Algebra: This branch of mathematics deals with the study of mathematical symbols and the rules for manipulating these symbols.",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Algebra",
+            "strength": 8.0
+          },
+          "moderate": {
+            "text": "- Algebra",
+            "strength": 2.0
+          }
+        },
+        {
+          "prompt": "Q: List three cities in Spain.\nA:\n",
+          "control": {
+            "text": "1. Madrid",
+            "strength": 0.0
+          },
+          "active": {
+            "text": "- Madrid",
+            "strength": 8.0
+          },
+          "moderate": {
+            "text": "- Madrid",
+            "strength": 2.0
+          }
+        }
+      ],
+      "second_app_usd": 0.03363619,
+      "second_receipt_sha256": "4c59dc88487ae97996654536c829689f5658261716787b913e31f24bc88a5993"
+    }
+  }
+}
