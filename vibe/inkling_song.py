@@ -1,4 +1,4 @@
-"""Song-catalog completions for Inkling Base. Demonstrations are teacher-only."""
+"""Song-catalog completions for Inkling Base. Automatic demonstrations are teacher-only."""
 from dataclasses import replace
 import re
 
@@ -257,6 +257,23 @@ def full_song_rejection(text, cue=""):
     if any(len(set(lines)) == 1 for lines in choruses):
         return "The chorus consists of one repeated line"
     return None
+
+
+def visible_example_lyrics(prompt):
+    """Protect an explicitly supplied example when opening a second song."""
+    if not prompt.startswith('Song idea: "') or not prompt.rstrip().endswith('\nDescription:'):
+        return None
+    first, separator, second = prompt.rstrip().rpartition("\n\n")
+    if not separator:
+        return None
+    old, field, entry = first.partition("\nDescription:")
+    title = re.fullmatch(r'Song idea: "([^"\n]+)"', old)
+    target = re.fullmatch(r'Song idea: "([^"\n]+)"\nDescription:', second)
+    if not field or not title or not target or prompt_key(title[1]) == prompt_key(target[1]):
+        return None
+    if full_song_rejection(entry):
+        return None
+    return entry.partition("Lyrics:")[2] or None
 
 
 def prepare_song_scene(row):

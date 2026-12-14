@@ -116,6 +116,15 @@ Song idea: "The Broken Lift"
 Description:
 ```
 
+For an example-led completion, paste one finished catalog entry in that
+format, with a descriptive `Style:` and the complete `Lyrics:` through a
+sung outro. Add a blank line and the same two-line prefix with a different
+title. Leave the second `Description:` empty. The model sees exactly what
+you typed. During decoding, the worker blocks eight-token phrases copied
+from the example lyrics and discourages repeated six-token phrases within
+verses. Choruses can return. Plain titles, same-title drafts and partially
+written second songs keep their ordinary decoding settings.
+
 You can also paste a partially written entry after `Description:`, starting
 with `Style:` and then `Lyrics:`. Blank lines between stanzas are fine. The
 model can continue to the end of the outro. The token limit is a ceiling. A model can still produce a short prose

@@ -5,7 +5,7 @@ import os
 import torch
 
 from inkling2_native.base_runtime import BaseRuntime
-from inkling_song import song_context, song_end, song_profile, song_teacher_rejection
+from inkling_song import song_context, song_end, song_profile, song_teacher_rejection, visible_example_lyrics
 from inkling_vibe import PROTOCOL, InklingVibeModel
 from particle_sliders_vibe.text_backend import ContinuationPrompts, TextBackend, TextGpuLimits, TextRecipe
 from particle_sliders_vibe.text_model import PROFILE, TextAdapter, TextModel
@@ -243,13 +243,17 @@ class InklingBaseModel(InklingVibeModel):
         # Bound the eager attention scratch space on long prefills while using
         # the model's own causal KV cache. One-token decode is unchanged.
         options = {"prefill_chunk_size": 512} if input_length > 2048 else {}
+        lyrics = None
         if (cue.startswith('Song idea: "') and prompt.startswith('Song idea: "')
                 and "[outro" in cue.casefold() and "Lyrics:" in cue):
+            lyrics = cue.partition("Lyrics:")[2]
+        elif not cue:
+            lyrics = visible_example_lyrics(prompt)
+        if lyrics:
             from transformers import EncoderNoRepeatNGramLogitsProcessor
 
-            # Block phrases from the hidden lyrics only. A chorus invented
-            # for this song can still return, verbatim, later in the song.
-            lyrics = cue.partition("Lyrics:")[2]
+            # Only block phrases from the example lyrics. An original chorus
+            # can still return, verbatim, later in this song.
             tokens = self.tokenizer(lyrics, add_special_tokens=False, return_tensors="pt")["input_ids"]
             options["logits_processor"] = [
                 EncoderNoRepeatNGramLogitsProcessor(8, tokens),

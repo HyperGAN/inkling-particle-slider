@@ -301,3 +301,36 @@ def test_runaway_phrase_stops_in_one_line_even_before_the_first_lyric():
     assert "repeats" in song_teacher_rejection(
         prefix, song_prefix("Another Boat") + " [Outro]", dict(text=complete, finish_reason="stop")
     )
+
+
+def test_an_explicit_full_example_protects_a_new_title_only():
+    from inkling_base import InklingBaseModel, VerseVariation
+
+    seen = []
+
+    def encode(text, **kwargs):
+        seen.append(text)
+        return {"input_ids": torch.arange(12).reshape(1, 12)}
+
+    host = SimpleNamespace(tokenizer=encode)
+    prefix = song_prefix("Clay Pot") + " " + SONG
+    next_title = song_prefix("Loose Coins")
+    prompt = prefix + "\n\n" + next_title
+    visible = InklingBaseModel.completion_options(host, prompt, "", 2150)
+    hidden = InklingBaseModel.completion_options(host, next_title, prefix, 2150)
+    assert visible["prefill_chunk_size"] == 512
+    assert seen == [SONG.partition("Lyrics:")[2]] * 2
+    assert isinstance(visible["logits_processor"][1], VerseVariation)
+    for options in (visible, hidden):
+        guard, variation = options["logits_processor"]
+        assert variation.prompt_length == 2150
+        scores = guard(torch.arange(7).reshape(1, 7), torch.zeros(1, 16))
+        assert scores[0, 7].isneginf() and scores.isfinite().sum() == 15
+    for ordinary in (
+        next_title, prefix, prefix + "\n\n" + song_prefix("Clay pot"),
+        prompt + " Style: My second draft", prompt.replace("[Outro]", "[Instrumental]"),
+        "Interview:\n" + prompt, prefix + "\n\nInterviewer: Where were you?",
+    ):
+        assert not InklingBaseModel.completion_options(host, ordinary, "", 440)
+    assert not InklingBaseModel.completion_options(host, prompt, "unrelated", 440)
+    assert len(seen) == 2
