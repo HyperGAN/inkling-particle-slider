@@ -79,7 +79,7 @@ inkling-base-vibe --snapshot ./model-base --prompt $'Interviewer: What do you li
 ```
 
 The model continues the exact prefix. Use up to 256 tokens, including any
-teaching example. Generation ends at EOS, the first line break after text,
+teaching examples. Ordinary answers end at EOS, the first line break after text,
 a sentence boundary after 24 tokens, or the 256-token cap. Review the
 completion before sharing it. Short Q/A prompts sometimes elicit
 a translation. The built-in questions use explicit interviewer and guest
@@ -89,6 +89,24 @@ With `NANOGPT_API_KEY` set, train a new adapter using the shared writer and
 judge. Override the writer with `INKLING_BASE_PROMPT_MODEL`. The writer
 supplies worked examples on unrelated topics. Examples condition the
 teachers only. Strength selection and inference use the plain prefix.
+
+For a song catalog, put `Style:` and `Lyrics:` on successive lines of
+the training description. The writer proposes original song titles and
+pairs examples on different subjects. Each example contains a musical style,
+an intro and a short verse. The trainer rejects a verbatim copy of the
+example verse. Strength testing uses separate titles without the examples.
+Use a title in **Create** or at the command line and finish the prefix with
+the empty description field.
+
+```text
+Song idea: "The Broken Lift"
+Description:
+```
+
+When a song entry starts with a style, lyrics or section heading, Inkling
+can continue through line breaks to the end of the stanza. The 256-token
+generation limit still applies. An unsteered model may write a prose
+description instead.
 
 ```bash
 inkling-base-vibe --snapshot ./model-base --vibe "a playful old pirate" --out ./runs/pirate

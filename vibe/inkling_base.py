@@ -4,6 +4,7 @@ import json
 import torch
 
 from inkling2_native.base_runtime import BaseRuntime
+from inkling_song import SONGS, song_end, song_teacher_rejection, wants_song_catalog
 from inkling_vibe import PROTOCOL, InklingVibeModel
 from particle_sliders_vibe.text_backend import ContinuationPrompts, TextBackend, TextGpuLimits, TextRecipe
 from particle_sliders_vibe.text_model import PROFILE, TextAdapter, TextModel
@@ -80,7 +81,7 @@ def load_model(snapshot):
 
 
 class PassageEnd(StoppingCriteria):
-    """One answer or short paragraph. Ignore newlines belonging to the prefix."""
+    """End ordinary answers at a line break, song entries at a complete stanza."""
 
     def __init__(self, tokenizer, prompt_length):
         self.tokenizer = tokenizer
@@ -89,9 +90,15 @@ class PassageEnd(StoppingCriteria):
     def __call__(self, input_ids, scores, **kwargs):
         endings = (".", "!", "?", "。", "！", "？", "…")
         stops = []
-        for row in input_ids[:, self.prompt_length:].tolist():
+        for ids in input_ids.tolist():
+            row = ids[self.prompt_length:]
             text = self.tokenizer.decode(row, skip_special_tokens=True).lstrip()
             sentence = text.rstrip(" ”’\"'").endswith(endings)
+            if text.casefold().startswith(("style:", "lyrics:", "[intro]", "[verse")):
+                prefix = self.tokenizer.decode(ids[:self.prompt_length], skip_special_tokens=True)
+                if prefix.rsplit("\n\n", 1)[-1].lower().startswith(("song idea:", "song title:")):
+                    stops.append(song_end(text))
+                    continue
             stops.append("\n" in text or (len(row) >= 24 and sentence))
         return input_ids.new_tensor(stops, dtype=torch.bool)
 
@@ -99,6 +106,7 @@ class PassageEnd(StoppingCriteria):
 class InklingBaseModel(InklingVibeModel):
     model_id = MODEL
     max_tokens = 256
+    teacher_rejection = staticmethod(song_teacher_rejection)
 
     def _matches_base(self, previous, protocol):
         expected = dict(self.identity, protocol=protocol)
@@ -167,4 +175,5 @@ BACKEND = TextBackend(
     formulation_targets=TARGETS, formulation_target_history=(READOUT_TARGETS,),
     writer_target="Inkling 2 Mini Base",
     writer_model_env="INKLING_BASE_PROMPT_MODEL", completion=PROMPTS,
+    select_completion=lambda vibe: SONGS if wants_song_catalog(vibe) else PROMPTS,
 )
