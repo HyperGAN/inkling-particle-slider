@@ -277,3 +277,27 @@ def test_long_lyric_continuation_passes_old_budgets_and_ends_only_after_the_outr
     assert not finished(body)
     assert not finished(body + "\n[Outro]\nI took the last one home\n")
     assert finished(body + "\n[Outro]\nI took the last one home\n\n")
+
+
+def test_runaway_phrase_stops_in_one_line_even_before_the_first_lyric():
+    prefix = song_prefix("Off the Pier")
+    tokenizer = SimpleNamespace(decode=lambda ids, **_: "".join(map(chr, ids)))
+    stop = PassageEnd(tokenizer, len(prefix))
+    phrase = " A low whistle bends across the room while a distant drum keeps time."
+    lead = " Style: The voice starts alone."
+    loop = lead + phrase * 4
+
+    def finished(text):
+        return stop(torch.tensor([list(map(ord, prefix + text))]), None).item()
+
+    assert not finished(lead + phrase * 2)
+    assert finished(loop)
+    assert finished(loop + "\n")
+    assert finished(" Style: The keys" + " drift" * 70)
+    assert not finished(" Style: " + ", ".join(f"bar {i} changes to a muted chord" for i in range(480)))
+    assert not finished(" Style: One guitar.\nLyrics:\n[Chorus]\n" + (phrase + "\n") * 4)
+    complete = SONG.replace("Style:", "Style:" + phrase * 4)
+    assert "repeats" in full_song_rejection(complete)
+    assert "repeats" in song_teacher_rejection(
+        prefix, song_prefix("Another Boat") + " [Outro]", dict(text=complete, finish_reason="stop")
+    )

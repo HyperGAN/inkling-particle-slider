@@ -214,8 +214,16 @@ def _style(value):
     return match and len(_words(match[1])) >= 20
 
 
+# Four identical spans within ONE line indicate a stalled decoder. Even
+# a short token cycle will repeat a 48-character span. Separate sung lines
+# (especially returning choruses) must never complete this pattern.
+_INLINE_LOOP = re.compile(r"([^\r\n]{48,384}?)\1{3}")
+
+
 def full_song_rejection(text, cue=""):
     """Apply the same length and originality checks to both measured teacher cues."""
+    if _INLINE_LOOP.search(text):
+        return "The song repeats a phrase in a loop within one line"
     fields = re.fullmatch(r"(Style:[^\n]+)\s*\n\s*Lyrics:\s*(\[.*)", text.strip(), re.S | re.I)
     if not fields or not _style(fields[1]):
         return "A complete catalog entry needs a descriptive Style paragraph and Lyrics"
@@ -323,6 +331,12 @@ def song_end(text, *, excerpt=False):
     """End a song at the end of its outro. Blank lines between stanzas are normal."""
     if excerpt:
         return _excerpt_end(text)
+    # Check as tokens arrive, even when the generator never emits a newline.
+    # A full match needs at most 4 * 384 characters. Keep the per-token scan
+    # bounded even for a very long prefilled draft.
+    tail = text[-1540:].rstrip("\r\n").rpartition("\n")[2]
+    if len(tail) >= 192 and _INLINE_LOOP.search(tail):
+        return True
     if text.casefold().rstrip().endswith("[end]"):
         return True
     if not text.endswith(("\n", ":")):
