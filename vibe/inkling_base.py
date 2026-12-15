@@ -11,10 +11,11 @@ from safetensors import safe_open
 from transformers import StoppingCriteria
 
 MODEL = "inkling-2-mini-base"
-# The native digest includes slider.py. Between these two builds only its
+# The native digest includes slider.py. Across these builds only its
 # training-time core version check changed. Match every other field exactly.
 BASE_SOURCE_017 = "4ecc59ce8c33c194f540f36ad5b070d05ca15014f30e71d7804e596938dfcc62"
 BASE_SOURCE_018 = "2cadf350536fdd144182dbbb7c05435911e4e3e37863ad4661cd098142f45c07"
+BASE_SOURCE_0181 = "0e989482bb14876e1df037975f526a829a6216f29a5184704045aa9c28d1e4db"
 # A separate experimental layout uses the same Joint2 branch on the
 # normalized response. Studio's regular fits still target all Q/K/V/O layers.
 READOUT = "three-pass-final-normalized-response-joint2-v1"
@@ -105,9 +106,10 @@ class InklingBaseModel(InklingVibeModel):
         if previous == expected:
             return True
         native = self.identity["native"]
-        if native.get("implementation_sha256") != BASE_SOURCE_018:
+        if native.get("implementation_sha256") != BASE_SOURCE_0181:
             return False
-        return previous == dict(expected, native=dict(native, implementation_sha256=BASE_SOURCE_017))
+        return any(previous == dict(expected, native=dict(native, implementation_sha256=source))
+                   for source in (BASE_SOURCE_017, BASE_SOURCE_018))
 
     def matches_frozen_identity(self, previous):
         return self._matches_base(previous, self.identity["protocol"])

@@ -8,7 +8,8 @@ from safetensors.torch import save_file
 from torch import nn
 
 from inkling_base import InklingBaseModel
-from inkling_vibe import ALL_QO, HISTORICAL_SOURCES, LAST_BLOCK, PROTOCOL, InklingVibeModel
+from inkling_vibe import (ALL_QO, HISTORICAL_SOURCES, LAST_BLOCK, PAIRED_SOURCE_018, PAIRED_SOURCE_0181,
+                          PROTOCOL, InklingVibeModel)
 from inkling2_native.paired_runtime import Runtime, attention_targets
 from particle_sliders.anima_v2 import PROFILE as CYCLE28_PROFILE
 from particle_sliders.joint2 import PROFILE, SharedNetBranch
@@ -30,14 +31,22 @@ def tower(layers=2):
 
 
 @pytest.mark.parametrize("release, formulation", [("0.16.2", CYCLE28_PROFILE), ("0.17.0", CYCLE28_PROFILE),
-                                                  ("0.17.0", PROFILE), ("0.18.0", CYCLE28_PROFILE), ("0.18.0", PROFILE)])
+                                                  ("0.17.0", PROFILE), ("0.18.0", CYCLE28_PROFILE), ("0.18.0", PROFILE),
+                                                  ("0.18.1", CYCLE28_PROFILE), ("0.18.1", PROFILE)])
 def test_paired_raw_replays_on_current_runtime(tmp_path, release, formulation):
-    assert version("particlegan") == "0.18.0"
+    assert version("particlegan") == "0.18.1"
     t = tower()
     model = nn.Module()
     model.model = t
-    native = dict(model="fixture", implementation_sha256="fresh", files={"weights": "same"})
+    from inkling2_native.paired_runtime import source_sha
+    assert source_sha() == PAIRED_SOURCE_0181
+    native = dict(model="fixture", implementation_sha256=PAIRED_SOURCE_0181, files={"weights": "same"})
     host = InklingVibeModel(SimpleNamespace(model=model, tokenizer=None, identity=native))
+    saved = host.identity
+    if release == "0.18.0":
+        saved = dict(saved, native=dict(native, implementation_sha256=PAIRED_SOURCE_018))
+        assert not host.matches_frozen_identity(dict(saved, native=dict(saved["native"], files={})))
+        assert not host.matches_frozen_identity(dict(saved, native=dict(native, implementation_sha256="other")))
     adapter = host.new_adapter("source", formulation=formulation)
     module = t.get_submodule(adapter.names[0])
     inputs = torch.randn(2, 8)
@@ -52,7 +61,7 @@ def test_paired_raw_replays_on_current_runtime(tmp_path, release, formulation):
         host.mixer.close()
         raw = tmp_path / "slider.safetensors"
         meta = dict(format=PROFILE_FORMATS[formulation], formulation=formulation, geometry=geometry(formulation, pg_version=release),
-                    identity=host.identity, targets=adapter.names, weights="raw", ema_decay=None, particlegan=release)
+                    identity=saved, targets=adapter.names, weights="raw", ema_decay=None, particlegan=release)
         save_file(state, raw, metadata={"text_vibe": json.dumps(meta)})
         try:
             host.load_adapter("loaded", raw)
@@ -160,10 +169,10 @@ def test_base_merge_preserves_calibrated_signed_weights_on_all_native_targets(tm
         host.mixer.close()
 
 
-@pytest.mark.parametrize("release", ["0.17.0", "0.18.0"])
+@pytest.mark.parametrize("release", ["0.17.0", "0.18.0", "0.18.1"])
 @torch.no_grad()
 def test_base_readout_isolated_on_raw_load_and_merged_replay(tmp_path, release):
-    from inkling_base import BASE_SOURCE_017, BASE_SOURCE_018, READOUT, READOUT_TARGETS
+    from inkling_base import BASE_SOURCE_017, BASE_SOURCE_018, BASE_SOURCE_0181, READOUT, READOUT_TARGETS
     from particle_sliders.calibration import calibrate
     from particle_sliders_vibe.text_merge import merge
 
@@ -173,13 +182,14 @@ def test_base_readout_isolated_on_raw_load_and_merged_replay(tmp_path, release):
         model.model.norm = nn.LayerNorm(8)
         model.model.config = SimpleNamespace(hidden_size=8)
         runtime = SimpleNamespace(model=model, tokenizer=None,
-                                  identity=dict(model="base-fixture", implementation_sha256=BASE_SOURCE_018))
+                                  identity=dict(model="base-fixture", implementation_sha256=BASE_SOURCE_0181))
         return InklingBaseModel(runtime)
 
     host = fixture()
     saved = dict(host.identity, protocol=READOUT)
-    if release == "0.17.0":
-        saved["native"] = dict(saved["native"], implementation_sha256=BASE_SOURCE_017)
+    if release != "0.18.1":
+        source = BASE_SOURCE_017 if release == "0.17.0" else BASE_SOURCE_018
+        saved["native"] = dict(saved["native"], implementation_sha256=source)
     fresh = fixture()
     norm = host.tower.norm
     x = torch.linspace(-1, 1, 24).reshape(1, 3, 8)
