@@ -227,3 +227,58 @@ def test_base_readout_isolated_on_raw_load_and_merged_replay(tmp_path, release):
     fresh.mixer.close()
     host.mixer.close()
     assert torch.equal(fresh.tower.norm(x), off) and torch.equal(norm(x), off)
+
+
+@pytest.mark.parametrize("kind, local, exported", [
+    (InklingVibeModel, "165aedf3c93cd3853ad0e98c691ab7945419caf06cfc00d400f11f6031ef4c87",
+     "6aeb8a875b49ed2a3ce648e3df2c7cd2f6eb4b736bcdf03b6ef618a1084429d1"),
+    (InklingBaseModel, "2cadf350536fdd144182dbbb7c05435911e4e3e37863ad4661cd098142f45c07",
+     "0e989482bb14876e1df037975f526a829a6216f29a5184704045aa9c28d1e4db"),
+])
+@torch.no_grad()
+def test_exact_0181_exports_preserve_runtime_and_merge_boundaries(tmp_path, kind, local, exported):
+    from particle_sliders.calibration import calibrate
+    from particle_sliders_vibe.text_merge import merge
+
+    model = nn.Module()
+    model.model = tower(layers=24)
+    native = dict(implementation_sha256=local, files={"weights": "same"}, storage="mmap")
+    host = kind(SimpleNamespace(model=model, tokenizer=None, identity=native))
+    saved = dict(host.identity, native=dict(native, implementation_sha256=exported))
+    assert not host.matches_frozen_identity(saved)
+    a = host.new_adapter("first")
+    for branch in a.branches:
+        torch.nn.init.uniform_(branch.up.weight, -.15, .15)
+    meta = dict(identity=saved, targets=a.names, format=PROFILE_FORMATS[PROFILE],
+                formulation=PROFILE, geometry=geometry(), weights="raw", ema_decay=None,
+                particlegan="0.18.1", **calibrate(1., method="fit-sweep+ranking", gain=.5, intact=True))
+    assert host.accepts_raw_identity(meta)
+    for change in (dict(files={}), dict(storage="resident"), dict(implementation_sha256="other")):
+        altered = dict(saved, native=dict(saved["native"], **change))
+        assert not host.accepts_raw_identity(dict(meta, identity=altered))
+    for change in (dict(identity=dict(saved, protocol=LAST_BLOCK)), dict(particlegan="0.18.0"),
+                   dict(formulation=CYCLE28_PROFILE), dict(targets=a.names[::-1]),
+                   dict(format="unknown"), dict(identity=dict(saved, model="different"))):
+        assert not host.accepts_raw_identity(dict(meta, **change))
+
+    raw, local_raw, union = [tmp_path / (key + ".safetensors") for key in ("source", "local", "union")]
+    save_file(a.state_dict(), raw, metadata={"text_vibe": json.dumps(meta)})
+    save_file(a.state_dict(), local_raw, metadata={"text_vibe": json.dumps(dict(meta, identity=host.identity))})
+    sources = [dict(path=raw, weight=1.5), dict(path=local_raw, weight=-.5)]
+    request = dict(model=host.model_id, sources=sources, output=union)
+    with pytest.raises(ValueError, match="same base model identity"):
+        merge(request)
+    sources[1]["path"] = raw
+    merge(request)
+    host.load_adapter("raw", raw)
+    host.load_adapter("union", union)
+    x = torch.linspace(-1, 1, 8).unsqueeze(0)
+    for name in a.names:
+        layer = host.tower.get_submodule(name)
+        with host.mixer.scales({"first": 1.}):
+            expected = layer(x)
+        for key in ("raw", "union"):
+            with host.mixer.scales({key: 1.}):
+                torch.testing.assert_close(layer(x), expected)
+    host.mixer.close()
+    assert not host.matches_frozen_identity(saved)

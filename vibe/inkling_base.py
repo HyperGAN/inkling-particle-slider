@@ -120,7 +120,7 @@ class InklingBaseModel(InklingVibeModel):
         )
 
     def accepts_raw_identity(self, meta):
-        return self._is_readout(meta) or (
+        return self._is_readout(meta) or self._matches_0181_export(meta) or (
             self._matches_base(meta.get("identity"), PROTOCOL) and meta.get("targets") == list(TARGETS)
         )
 

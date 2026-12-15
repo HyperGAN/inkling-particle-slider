@@ -6,7 +6,8 @@ import torch
 from inkling2_native.paired_runtime import Runtime, attention_targets
 from particle_sliders.anima_v2 import PROFILE as CYCLE28_PROFILE
 from particle_sliders.joint2 import PROFILE
-from particle_sliders_vibe.text_model import TextAdapter, TextModel
+from particle_sliders_vibe.text_merge import UNION_FORMAT
+from particle_sliders_vibe.text_model import PROFILE_FORMATS, TextAdapter, TextModel
 from safetensors import safe_open
 
 
@@ -14,6 +15,14 @@ from safetensors import safe_open
 # RAWs record this exact string, so fresh joint2 fits keep it; the RAW's own
 # formulation and geometry say which generator it carries.
 PROTOCOL = "three-pass-last-token-qkvo-cycle28-v1"
+# Inkling 7d43491d changed the training version guard in the fingerprinted
+# slider.py. Only the exact native source pairs below replay its Joint2 exports.
+_EXPORT_SOURCES = {
+    ("inkling-2-mini", "165aedf3c93cd3853ad0e98c691ab7945419caf06cfc00d400f11f6031ef4c87"):
+        "6aeb8a875b49ed2a3ce648e3df2c7cd2f6eb4b736bcdf03b6ef618a1084429d1",
+    ("inkling-2-mini-base", "2cadf350536fdd144182dbbb7c05435911e4e3e37863ad4661cd098142f45c07"):
+        "0e989482bb14876e1df037975f526a829a6216f29a5184704045aa9c28d1e4db",
+}
 LAST_BLOCK = "last-block-attention-v1"
 ALL_QO = "all-layers-qo-v2"
 # These digests correspond to deployed native loaders. Every model file, the
@@ -79,6 +88,24 @@ class InklingVibeModel(TextModel):
             self.identity, protocol=protocol,
             native=dict(self.runtime.identity, implementation_sha256=source),
         )
+
+    def _matches_0181_export(self, meta):
+        # Keep the saved-fit and teacher checks in matches_frozen_identity unchanged.
+        native = self.identity["native"]
+        source = _EXPORT_SOURCES.get((self.model_id, native.get("implementation_sha256")))
+        return (
+            source is not None
+            and self.identity["protocol"] == PROTOCOL
+            and meta.get("identity") == dict(self.identity, native=dict(native, implementation_sha256=source))
+            and meta.get("particlegan") == "0.18.1"
+            and meta.get("formulation") == PROFILE
+            and meta.get("format") in (PROFILE_FORMATS[PROFILE], UNION_FORMAT)
+            and len(self.tower.layers) == 24
+            and meta.get("targets") == attention_targets(self.tower)
+        )
+
+    def accepts_raw_identity(self, meta):
+        return super().accepts_raw_identity(meta) or self._matches_0181_export(meta)
 
     def load_adapter(self, key, path, *, calibrated=True):
         with safe_open(path, framework="pt", device="cpu") as source:
