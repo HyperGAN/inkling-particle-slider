@@ -16,7 +16,7 @@ from safetensors import safe_open
 # formulation and geometry say which generator it carries.
 PROTOCOL = "three-pass-last-token-qkvo-cycle28-v1"
 # Inkling 7d43491d changed the training version guard in the fingerprinted
-# slider.py. Only the exact native source pairs below replay its Joint2 exports.
+# slider.py. Only these native source pairs can replay its exports.
 _EXPORT_SOURCES = {
     ("inkling-2-mini", "165aedf3c93cd3853ad0e98c691ab7945419caf06cfc00d400f11f6031ef4c87"):
         "6aeb8a875b49ed2a3ce648e3df2c7cd2f6eb4b736bcdf03b6ef618a1084429d1",
@@ -93,13 +93,16 @@ class InklingVibeModel(TextModel):
         # Keep the saved-fit and teacher checks in matches_frozen_identity unchanged.
         native = self.identity["native"]
         source = _EXPORT_SOURCES.get((self.model_id, native.get("implementation_sha256")))
+        formulation = meta.get("formulation")
+        # Studio trains Cycle28 on chat. The upstream backend also exports Joint2.
+        allowed = (PROFILE, CYCLE28_PROFILE) if self.model_id == "inkling-2-mini" else (PROFILE,)
         return (
             source is not None
             and self.identity["protocol"] == PROTOCOL
             and meta.get("identity") == dict(self.identity, native=dict(native, implementation_sha256=source))
             and meta.get("particlegan") == "0.18.1"
-            and meta.get("formulation") == PROFILE
-            and meta.get("format") in (PROFILE_FORMATS[PROFILE], UNION_FORMAT)
+            and formulation in allowed
+            and meta.get("format") in (PROFILE_FORMATS[formulation], UNION_FORMAT)
             and len(self.tower.layers) == 24
             and meta.get("targets") == attention_targets(self.tower)
         )
