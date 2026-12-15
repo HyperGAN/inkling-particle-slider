@@ -94,3 +94,35 @@ Fit covers the timed optimizer updates.
 Replay includes matched controls and generation with the saved particle adapter.
 The startup column includes this app’s setup. Any separate weight preparation
 job has its own duration and cost.
+
+## Measured Sliders provider jobs
+
+The [provider catalog](docs/modal-provider.json) covers the following fixed
+GPU jobs measured on December 14, 2026. Each job trained a particle, saved
+it, reloaded it and sampled against matched controls. Check the exact
+`workload` and checkpoint before using these observations for planning.
+Fresh training defaults can differ from the measured formulation.
+
+| App model | Trial | GPU / cores / host MiB | Train MiB | Sample MiB | Attached MiB | Job max MiB | First s | App USD | Screen |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `inkling-2-mini` | `im-a10-06` | A10 / 1 / 3072 | 18,777 | 18,755 | 18,755 | 18,777 | 205.17 | 0.16215 | `text_fail` |
+| `inkling-2-mini` | `im-a10-02` | A10 / 1 / 4096 | 18,775 | 18,753 | 18,753 | 18,775 | 92.40 | 0.15702 | `text_fail` |
+| `inkling-2-mini-base` | `ib-a10-06` | A10 / 1 / 3072 | 18,727 | 18,717 | 18,717 | 18,727 | 149.44 | 0.13521 | `text_fail` |
+| `inkling-2-mini-base` | `ib-a10-04` | A10 / 1 / 3584 | 18,725 | 18,715 | 18,715 | 18,725 | 86.07 | 0.12563 | `text_fail` |
+
+* `inkling-2-mini` used `particle-joint2-r16-v1`, `packed-bf16`, 16 updates and 3 matched pairs.
+* `inkling-2-mini-base` used `particle-joint2-r16-v1`, `packed-bf16`, 16 updates and 3 matched pairs.
+
+For each model the first row is the reference. The second is a lower-cost
+alternative observed on a separate worker with matching playback settings.
+
+`inkling-2-mini-base` remains local-only in Studio.
+
+**Train** covers teacher preparation and fit. **Sample** covers both arms and
+**Attached** isolates active generation where available. The job maximum
+includes setup, export and reload. Readings can miss spikes. **First** runs
+from submission through update one. App USD includes training and all replay
+before credits. These observations leave general memory budgets unchanged.
+
+See the [field guide](https://github.com/HyperGAN/particle-slider-runner/blob/develop/docs/provider-metrics.md)
+for startup clocks, wall time, itemized charges, evidence and measurement limits.

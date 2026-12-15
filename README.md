@@ -19,6 +19,8 @@ NVFP4 and MXFP8 expert weights. Strength zero bypasses the adapter.
 The released checkpoint produced three bullets on all three new prompts
 from a fresh wheel install. [More examples and measurements](docs/RESULTS.md)
 
+[Measured Sliders GPU jobs](MEMORY.md#measured-sliders-provider-jobs) · [Provider JSON](docs/modal-provider.json)
+
 ## Run the verified checkpoint
 
 Use Python 3.12 on Linux with a CUDA GPU. The fully resident A6000
