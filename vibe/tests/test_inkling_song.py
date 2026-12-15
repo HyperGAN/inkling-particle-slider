@@ -505,7 +505,7 @@ def test_variation_only_targets_a_third_matching_hook_in_the_current_chorus():
             return {"input_ids": list(map(ord, text))}
 
     def allowed(body, token, *, vary=True):
-        variation = VerseVariation(Tokenizer(), 0, vary_chorus=vary)
+        variation = VerseVariation(Tokenizer(), 0, interactive=vary)
         scores = variation(torch.tensor([list(map(ord, body))]), torch.zeros(1, 128))
         return scores[0, ord(token)].isfinite().item()
 
@@ -520,3 +520,42 @@ def test_variation_only_targets_a_third_matching_hook_in_the_current_chorus():
         assert not allowed(header + "Wait\nWait\n", "W")
     for header in ("[Intro]\n", "[Outro]\n", "[Bridge]\n"):
         assert allowed(header + hook * 2 + "Bring me", " ")
+
+
+@pytest.mark.parametrize("counts", [
+    ["once", "twice", "three times", "four times", "five times"],
+    ["seven", "eight", "nine", "ten", "eleven"],
+    ["eighteen", "nineteen", "twenty", "twenty-one", "twenty two"],
+    ["73", "74", "75", "76", "77"],
+])
+def test_counting_loop_encourages_a_new_line_without_stopping_the_song(counts):
+    from inkling_base import VerseVariation, _counting_line
+
+    class Tokenizer:
+        decode = staticmethod(_characters)
+
+        def __call__(self, text, **kwargs):
+            return {"input_ids": list(map(ord, text))}
+
+    lines = [f"The bell rings {count} and I stay here\n" for count in counts]
+    body = "".join(lines)
+    assert _counting_line(body) == lines[-1].rstrip()
+    assert not _counting_line("".join(lines[:-1]))
+    assert not _counting_line(body.rstrip())
+    assert not _counting_line(body.replace("stay here", "turn away", 1))
+    assert not _counting_line(lines[0] * 5)
+    assert not _counting_line("".join(lines[:3]) + "\n" + "".join(lines[3:]))
+    assert not _stopped(_sample_boundary(), "Lyrics:\n[Bridge]\n" + body)
+
+    def blocked(text, interactive):
+        variation = VerseVariation(Tokenizer(), 0, interactive=interactive)
+        ids = torch.tensor([list(map(ord, text))])
+        row = variation(ids, torch.zeros(1, 128))[0]
+        return torch.where(row.isneginf())[0].tolist()
+
+    bridge = "[Bridge]\n" + body
+    assert blocked(bridge, True) == [ord("T")]
+    assert not blocked(bridge, False)
+    assert not blocked(bridge + "And", True)
+    assert not blocked(bridge + "[Outro]\n", True)
+    assert not blocked("[Bridge]\n" + "".join(lines[:3]) + "[Outro]\n" + "".join(lines[3:]), True)

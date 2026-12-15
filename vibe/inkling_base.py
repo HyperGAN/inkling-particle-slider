@@ -220,13 +220,34 @@ class SongIdeaEnd(StoppingCriteria):
         return dict(reply, text=text, tokens=tokens, finish_reason="stop")
 
 
+_COUNT = re.compile(
+    r"\b(?:once|twice|thrice|(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty"
+    r"(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?)(?: times?)?)\b", re.I,
+)
+
+
+def _counting_line(body):
+    """Catch a repeated line that only changes a count, even in a bridge."""
+    if not body.endswith("\n"):
+        return None
+    lines = body.rsplit("\n", 6)[-6:-1]
+    if len(lines) != 5 or len(set(lines)) < 3 or not _COUNT.search(lines[-1]):
+        return None
+    if len({line.split(" ", 1)[0] for line in lines}) != 1:
+        return None
+    if len({_COUNT.sub("#", line).strip().casefold() for line in lines}) == 1:
+        return lines[-1]
+    return None
+
+
 class VerseVariation:
     """Break repeated phrases inside verses and allow the chorus to return."""
 
-    def __init__(self, tokenizer, prompt_length, *, vary_chorus=False):
+    def __init__(self, tokenizer, prompt_length, *, interactive=False):
         self.tokenizer = tokenizer
         self.prompt_length = prompt_length
-        self.vary_chorus = vary_chorus
+        self.interactive = interactive
 
     def _repeated_hook(self, body):
         # Keep the opening hook twice. If a third line starts the same way,
@@ -251,7 +272,12 @@ class VerseVariation:
                 continue
             text = self.tokenizer.decode(tokens, skip_special_tokens=True)
             tag, _, body = text.rpartition("[")[2].partition("]")
-            if self.vary_chorus and tag.casefold().strip() in ("chorus", "final chorus"):
+            if self.interactive and (line := _counting_line(body)):
+                # Vary the opening of the next line. Do not end the song or
+                # constrain the words that follow the new opening.
+                first = self.tokenizer(line, add_special_tokens=False)["input_ids"][0]
+                scores[row, first] = -float("inf")
+            if self.interactive and tag.casefold().strip() in ("chorus", "final chorus"):
                 if (token := self._repeated_hook(body)) is not None:
                     scores[row, token] = -float("inf")
                 continue
@@ -347,7 +373,7 @@ class InklingBaseModel(InklingVibeModel):
         interactive = getattr(self, "_song_sample", False)
         if lyrics or interactive:
             options["logits_processor"] = [
-                VerseVariation(self.tokenizer, input_length, vary_chorus=interactive),
+                VerseVariation(self.tokenizer, input_length, interactive=interactive),
             ]
         if lyrics:
             from transformers import EncoderNoRepeatNGramLogitsProcessor
