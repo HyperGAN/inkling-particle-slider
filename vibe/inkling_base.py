@@ -1,6 +1,8 @@
 """Inkling 2 Mini Base plugin for the shared text Vibe trainer and mixer."""
+from copy import copy
 import json
 import os
+import re
 
 import torch
 
@@ -127,6 +129,11 @@ def load_model(snapshot):
     return InklingBaseModel(runtime)
 
 
+def _passage_end(text, count):
+    endings = (".", "!", "?", "。", "！", "？", "…")
+    return "\n" in text or (count >= 24 and text.rstrip(" ”’\"'").endswith(endings))
+
+
 class PassageEnd(StoppingCriteria):
     """End ordinary answers at a line break and complete songs after the outro."""
 
@@ -136,7 +143,6 @@ class PassageEnd(StoppingCriteria):
         self._prefixes = None
 
     def __call__(self, input_ids, scores, **kwargs):
-        endings = (".", "!", "?", "。", "！", "？", "…")
         if self._prefixes is None or len(self._prefixes) != len(input_ids):
             self._prefixes = []
             for ids in input_ids[:, :self.prompt_length].tolist():
@@ -157,26 +163,98 @@ class PassageEnd(StoppingCriteria):
             if catalog and (stalled_song_line(text) or (not text and len(row) >= 192)):
                 stops.append(True)
                 continue
-            sentence = text.rstrip(" ”’\"'").endswith(endings)
-            stops.append("\n" in text or (len(row) >= 24 and sentence))
+            stops.append(_passage_end(text, len(row)))
         return input_ids.new_tensor(stops, dtype=torch.bool)
 
 
-class VerseVariation:
-    """Break repeated phrases inside verses without touching returning choruses."""
+_OPEN_TITLE = re.compile(r"song (?:idea|title):[ \t]*\S[^\r\n]*\r?\n[ \t]*description:", re.I)
+_SONG_FIELD = re.compile(r"^[ \t]*(?:(?:style|lyrics)[ \t]*:|\[(?:intro|verse|chorus)\b)", re.M | re.I)
+_NEXT_ENTRY = re.compile(r"\n[ \t]*(?:song (?:idea|title)|title|description)[ \t]*:", re.I)
 
-    def __init__(self, tokenizer, prompt_length):
+
+class SongIdeaEnd(StoppingCriteria):
+    """Look past an unlabelled description in one interactive completion."""
+
+    def __init__(self, tokenizer):
+        self.tokenizer = tokenizer
+        self.first_break = None
+        self.in_song = False
+
+    def for_prompt(self, prompt_length):
+        self.prompt_length = prompt_length
+        return self
+
+    def __call__(self, input_ids, scores, **kwargs):
+        # TextModel.reply generates exactly one sequence. Keep the old prose
+        # answer in case the extra text never turns into a song.
+        tokens = input_ids[0, self.prompt_length:].tolist()
+        text = self.tokenizer.decode(tokens, skip_special_tokens=True).lstrip()
+        stop = song_end(text) or (not text and len(tokens) >= 192)
+        if text.endswith(":") and _NEXT_ENTRY.search(text):
+            stop = True
+        if not self.in_song:
+            self.in_song = bool(_SONG_FIELD.search(text))
+            if self.first_break is None and _passage_end(text, len(tokens)):
+                self.first_break = len(tokens)
+            # Enough room for a multi-sentence arrangement and several
+            # metadata lines. Once a song starts it has the full reply budget.
+            if not self.in_song and self.first_break and len(tokens) - self.first_break >= 384:
+                stop = True
+        return input_ids.new_tensor([stop], dtype=torch.bool)
+
+    def finish(self, reply):
+        # Never decode an answer that the host suppressed.
+        if not reply["text"]:
+            return reply
+        tokens = reply["tokens"]
+        if not self.in_song and self.first_break:
+            tokens = tokens[:self.first_break]
+        text = self.tokenizer.decode(tokens, skip_special_tokens=True).strip()
+        if extra := _NEXT_ENTRY.search(text):
+            # A delimiter can span several tokens or share one with a newline.
+            while tokens and len(text) > extra.start():
+                tokens = tokens[:-1]
+                text = self.tokenizer.decode(tokens, skip_special_tokens=True).strip()
+        if len(tokens) == len(reply["tokens"]):
+            return reply
+        return dict(reply, text=text, tokens=tokens, finish_reason="stop")
+
+
+class VerseVariation:
+    """Break repeated phrases inside verses and allow the chorus to return."""
+
+    def __init__(self, tokenizer, prompt_length, *, vary_chorus=False):
         self.tokenizer = tokenizer
         self.prompt_length = prompt_length
+        self.vary_chorus = vary_chorus
+
+    def _repeated_hook(self, body):
+        # Keep the opening hook twice. If a third line starts the same way,
+        # leave the model room to take the phrase in a different direction.
+        lines = body.lstrip("\n").split("\n")
+        if len(lines) != 3 or not lines[0].strip() or lines[0] != lines[1]:
+            return None
+        hook, _, current = lines
+        words = hook.split()
+        opening = " ".join(words[:-2][:2])
+        if current != opening or not hook.startswith(current):
+            return None
+        tokens = self.tokenizer(hook, add_special_tokens=False)["input_ids"]
+        n = len(self.tokenizer(opening, add_special_tokens=False)["input_ids"]) if opening else 0
+        if n < len(tokens) and self.tokenizer.decode(tokens[:n], skip_special_tokens=True) == current:
+            return tokens[n]
+        return None
 
     def __call__(self, input_ids, scores):
         for row, tokens in enumerate(input_ids[:, self.prompt_length:].tolist()):
             if len(tokens) < 6:
                 continue
             text = self.tokenizer.decode(tokens, skip_special_tokens=True)
-            # Only constrain sung lines in the body of a verse. Keep every
-            # heading, bridge, hook and outro free to return as written.
             tag, _, body = text.rpartition("[")[2].partition("]")
+            if self.vary_chorus and tag.casefold().strip() in ("chorus", "final chorus"):
+                if (token := self._repeated_hook(body)) is not None:
+                    scores[row, token] = -float("inf")
+                continue
             if not tag.casefold().startswith("verse") or not body.strip():
                 continue
             prefix = tokens[-5:]
@@ -190,6 +268,16 @@ class InklingBaseModel(InklingVibeModel):
     model_id = MODEL
     max_tokens = 16384
     teacher_rejection = staticmethod(song_teacher_rejection)
+
+    def interactive_reply(self, prompt, **kwargs):
+        """Allow a song after a prose description without changing training or replay."""
+        if kwargs.get("cue") or not (_OPEN_TITLE.fullmatch(prompt.strip()) or visible_example_lyrics(prompt)):
+            return self.reply(prompt, **kwargs)
+        reader = copy(self)
+        boundary = SongIdeaEnd(self.tokenizer)
+        reader.completion_stop = boundary.for_prompt
+        reader._song_sample = True
+        return boundary.finish(reader.reply(prompt, **kwargs))
 
     def _matches_base(self, previous, protocol):
         expected = dict(self.identity, protocol=protocol)
@@ -256,16 +344,18 @@ class InklingBaseModel(InklingVibeModel):
             lyrics = cue.partition("Lyrics:")[2]
         elif not cue:
             lyrics = visible_example_lyrics(prompt)
+        interactive = getattr(self, "_song_sample", False)
+        if lyrics or interactive:
+            options["logits_processor"] = [
+                VerseVariation(self.tokenizer, input_length, vary_chorus=interactive),
+            ]
         if lyrics:
             from transformers import EncoderNoRepeatNGramLogitsProcessor
 
             # Only block phrases from the example lyrics. An original chorus
             # can still return, verbatim, later in this song.
             tokens = self.tokenizer(lyrics, add_special_tokens=False, return_tensors="pt")["input_ids"]
-            options["logits_processor"] = [
-                EncoderNoRepeatNGramLogitsProcessor(8, tokens),
-                VerseVariation(self.tokenizer, input_length),
-            ]
+            options["logits_processor"].insert(0, EncoderNoRepeatNGramLogitsProcessor(8, tokens))
         return options
 
     def completion_stop(self, prompt_length):

@@ -108,8 +108,13 @@ least 24 sung lines and 120 lyric words. The trainer rejects early cutoffs,
 copied verses and collapsed repetitions. Ask for a snippet or only the first
 verse to train on short entries instead. Use a fresh run when switching formats.
 
-To try the slider, choose **Song idea** in **Create** or use a prompt like
-this at the command line. Leave the description open.
+For a full draft in Studio, choose **Full song example** in **Create**.
+Replace the selected title and leave the last `Description:` blank. You can
+edit the example above it to change the sound or structure. With a slider
+loaded, choose **Sample text sliders** to compare the two versions.
+
+To try a title alone, choose **Song idea** or use a prompt like this at the
+command line. Leave the description open.
 
 ```text
 Song idea: "The Broken Lift"
@@ -122,13 +127,24 @@ sung outro. Add a blank line and the same two-line prefix with a different
 title. Leave the second `Description:` empty. The model sees exactly what
 you typed. During decoding, the worker blocks eight-token phrases copied
 from the example lyrics and discourages repeated six-token phrases within
-verses. Choruses can return. Plain titles, same-title drafts and partially
-written second songs keep their ordinary decoding settings.
+verses. Choruses can return.
+
+In Studio, `interactive_reply` checks whether a prose description leads
+into lyrics. It reads up to 384 more tokens after the first natural prose
+break looking for a song heading. If it finds one, the rest of the song can
+use the full remaining budget. Otherwise it returns the original prose
+answer. This applies to a fresh title with an empty description, alone or
+after a complete example. Both receive the verse repetition check. If a
+chorus opens with two identical lines, the sampler encourages a different
+third line. The whole chorus can still return later. The worker keeps a
+following title out of the answer. Training, scoring and saved comparisons
+continue to use `reply` with their original stop rules.
 
 You can also paste a partially written entry after `Description:`, starting
 with `Style:` and then `Lyrics:`. Blank lines between stanzas are fine. The
-model can continue to the end of the outro. The token limit is a ceiling. A model can still produce a short prose
-description or stop early, so compare replies with the slider on and off.
+model can continue to the end of the outro. The token limit is a ceiling.
+A model can still produce a short prose description or stop early, so
+compare replies with the slider on and off.
 
 ```bash
 inkling-base-vibe --snapshot ./model-base --vibe "a playful old pirate" --out ./runs/pirate

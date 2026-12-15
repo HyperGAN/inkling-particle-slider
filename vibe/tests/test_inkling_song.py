@@ -354,3 +354,169 @@ def test_stop_a_stalled_catalog_answer_before_any_style_heading():
     # The same line can still return in different sections of a song.
     chorus = "Style: hushed duet\nLyrics:\n[Chorus]\n" + "Until the morning comes\n" * 4
     assert not stops(prompt, chorus + "[Verse 2]\nOutside the door\n" + chorus.split("Lyrics:\n")[1])
+
+
+def _characters(ids, **kwargs):
+    return "".join(map(chr, ids))
+
+
+def _sample_boundary():
+    from inkling_base import SongIdeaEnd
+    tokenizer = SimpleNamespace(decode=_characters)
+    return SongIdeaEnd(tokenizer).for_prompt(1)
+
+
+def _stopped(end, text):
+    return end(torch.tensor([[0, *map(ord, text)]]), None).item()
+
+
+def _reply(text, reason="stop"):
+    return dict(text=text.strip(), tokens=list(map(ord, text)), finish_reason=reason)
+
+
+@pytest.mark.parametrize("heading", ["Lyrics:", "lyrics :", "[Intro]", "[Verse 1]", "[Chorus]"])
+def test_title_can_lead_to_a_song_after_an_unlabelled_arrangement(heading):
+    end = _sample_boundary()
+    description = " Two voices crossing in a quiet room."
+    fields = description + " A dry rim click enters late.\nTempo: 74 BPM\nKey: D minor\n\n"
+    assert not _stopped(end, description)
+    for i in range(len(description), len(fields + heading) + 1):
+        assert not _stopped(end, (fields + heading)[:i])
+    draft = fields + heading + "\n" + SONG.partition("[Intro]\n")[2]
+    assert not _stopped(end, draft.split("[Verse 2]")[0])
+    assert not _stopped(end, draft + "\n")
+    assert _stopped(end, draft + "\n\n")
+    reply = _reply(draft + "\n\n")
+    assert end.finish(reply) == reply
+
+
+def test_interactive_song_keeps_all_lyrics_past_a_long_prose_opening():
+    end = _sample_boundary()
+    first = " A close duet, bass and guitar."
+    assert not _stopped(end, first)
+    draft = first + "\nLyrics:\n[Intro]\nWe went back\n"
+    assert not _stopped(end, draft)
+    draft += "[Verse 1]\n" + "".join(f"We came across the door at number {i}\n" for i in range(390))
+    assert 12000 < len(draft) < 16384
+    assert not _stopped(end, draft)
+    assert end.finish(_reply(draft, "length")) == _reply(draft, "length")
+    assert _stopped(end, draft + "[Outro]\nWe waved goodbye\n\n")
+
+
+def test_catalog_lookahead_is_bounded_and_restores_unstructured_prose():
+    end = _sample_boundary()
+    first = " A song about finding your way home."
+    assert not _stopped(end, first)
+    extended = first + "".join(f" Line {i}." for i in range(55))
+    assert not _stopped(end, extended[:len(first)+383])
+    assert _stopped(end, extended[:len(first)+384])
+    assert end.finish(_reply(extended)) == _reply(first)
+    hidden = dict(_reply(extended), text="")
+    assert end.finish(hidden) == hidden
+
+
+@pytest.mark.parametrize("next_title", ["Song idea:", "Song title:", "Title:", "  Description:"])
+def test_interactive_catalog_stops_before_a_second_entry(next_title):
+    for text in (" Soft drums and bass.\n", " " + SONG + "\n"):
+        end = _sample_boundary()
+        assert not _stopped(end, text)
+        assert _stopped(end, text + next_title)
+        reply = end.finish(_reply(text + next_title))
+        assert reply["text"] == text.strip()
+        assert _characters(reply["tokens"]).strip() == reply["text"]
+
+
+def test_interactive_titles_retain_stall_checks_with_or_without_headers():
+    for text in (" " * 192, "A muted trumpet" + ", very quiet" * 60, "Lyrics:\n[Chorus]\n" + "Same line\n" * 6):
+        assert _stopped(_sample_boundary(), text)
+
+
+def test_interactive_stopping_is_request_local_and_preserves_the_prompt(monkeypatch):
+    from inkling_base import InklingBaseModel, SongIdeaEnd, VerseVariation
+
+    bare = song_prefix("Red Pen")
+    tokenizer = SimpleNamespace(decode=_characters)
+    host = object.__new__(InklingBaseModel)
+    host.tokenizer = tokenizer
+    calls = []
+
+    def reply(reader, prompt, **kwargs):
+        stop = reader.completion_stop(len(prompt))
+        options = reader.completion_options(prompt, kwargs.get("cue", ""), len(prompt))
+        calls.append((prompt, kwargs, type(stop), options))
+        return _reply("Soft drums.")
+
+    monkeypatch.setattr(InklingBaseModel, "reply", reply)
+    strengths = {"acoustic": 0.5}
+    for prefix in (bare, 'Song title: Blue Sky\r\nDescription:  '):
+        assert host.interactive_reply(prefix, strengths=strengths) == _reply("Soft drums.")
+        p, opts, end, generation = calls.pop()
+        assert (p, opts, end) == (prefix, {"strengths": strengths}, SongIdeaEnd)
+        variation, = generation["logits_processor"]
+        assert isinstance(variation, VerseVariation)
+    assert type(host.completion_stop(len(bare))) is PassageEnd
+    host.reply(bare)
+    host.interactive_reply(bare, cue="a separate example")
+    host.interactive_reply(bare + " Style: So far")
+    host.interactive_reply("Interviewer: Sing?\nGuest:")
+    host.interactive_reply("Other notes\n\n" + bare)
+    assert len(calls) == 5
+    assert all(stop is PassageEnd and not options for _, _, stop, options in calls)
+
+
+def test_visible_song_stops_before_an_unrequested_new_title(monkeypatch):
+    from inkling_base import InklingBaseModel, SongIdeaEnd, VerseVariation
+
+    class Tokenizer:
+        decode = staticmethod(_characters)
+
+        def __call__(self, text, **kwargs):
+            assert text == SONG.partition("Lyrics:")[2]
+            return {"input_ids": torch.tensor([list(map(ord, text))])}
+
+    host = object.__new__(InklingBaseModel)
+    host.tokenizer = Tokenizer()
+    prompt = song_prefix("Crossing") + " " + SONG + "\n\n" + song_prefix("After the Storm")
+
+    def reply(reader, prefix, **kwargs):
+        assert prefix == prompt
+        end = reader.completion_stop(len(prefix))
+        assert isinstance(end, SongIdeaEnd)
+        guard, variation = reader.completion_options(prefix, "", len(prefix))["logits_processor"]
+        assert isinstance(variation, VerseVariation)
+        answer = " Style: Guitar and bass.\nLyrics:\n[Verse 1]\nThe wind has died down\n\nSong idea:"
+        assert end(torch.tensor([list(map(ord, prefix + answer))]), None).item()
+        return _reply(answer)
+
+    monkeypatch.setattr(InklingBaseModel, "reply", reply)
+    result = host.interactive_reply(prompt)
+    assert result["text"].endswith("The wind has died down")
+    assert _characters(result["tokens"]).strip() == result["text"]
+    assert type(host.completion_stop(1)) is PassageEnd
+
+
+def test_variation_only_targets_a_third_matching_hook_in_the_current_chorus():
+    from inkling_base import VerseVariation
+
+    class Tokenizer:
+        decode = staticmethod(_characters)
+
+        def __call__(self, text, **kwargs):
+            return {"input_ids": list(map(ord, text))}
+
+    def allowed(body, token, *, vary=True):
+        variation = VerseVariation(Tokenizer(), 0, vary_chorus=vary)
+        scores = variation(torch.tensor([list(map(ord, body))]), torch.zeros(1, 128))
+        return scores[0, ord(token)].isfinite().item()
+
+    hook = "Bring me the light\n"
+    for header in ("[Chorus]\n", "[Final Chorus]\n"):
+        assert allowed(header + hook + "Bring me", " ")
+        assert not allowed(header + hook * 2 + "Bring me", " ")
+        assert allowed(header + hook * 2 + "Bring me", " ", vary=False)
+        assert allowed(header + hook * 2 + "Follow the", " ")
+        assert allowed(header + hook + "Show me the way\nBring me", " ")
+        assert allowed(header + hook * 2 + "[Verse 2]\nOnce\n" + header + "Bring me", " ")
+        assert not allowed(header + "Wait\nWait\n", "W")
+    for header in ("[Intro]\n", "[Outro]\n", "[Bridge]\n"):
+        assert allowed(header + hook * 2 + "Bring me", " ")
