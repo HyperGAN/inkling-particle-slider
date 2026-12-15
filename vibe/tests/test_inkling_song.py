@@ -334,3 +334,23 @@ def test_an_explicit_full_example_protects_a_new_title_only():
         assert not InklingBaseModel.completion_options(host, ordinary, "", 440)
     assert not InklingBaseModel.completion_options(host, prompt, "unrelated", 440)
     assert len(seen) == 2
+
+
+def test_stop_a_stalled_catalog_answer_before_any_style_heading():
+    tokenizer = SimpleNamespace(decode=lambda ids, **_: "".join(map(chr, ids)))
+
+    def stops(prompt, answer):
+        stop = PassageEnd(tokenizer, len(prompt))
+        return stop(torch.tensor([list(map(ord, prompt + answer))]), None).item()
+
+    prompt = song_prefix("Carriage return")
+    loop = "Acoustic folk, mellow, wistful" + ", introspective, melancholic" * 14
+    assert stops(prompt, loop)
+    assert stops(prompt, " " * 220)
+    assert not stops(prompt, "  ")
+    varied = ", ".join(f"room {k} gets a new instrument" for k in range(350))
+    assert not stops(prompt, varied)
+    assert not stops("Interviewer: What did you hear?\nGuest:", loop)
+    # The same line can still return in different sections of a song.
+    chorus = "Style: hushed duet\nLyrics:\n[Chorus]\n" + "Until the morning comes\n" * 4
+    assert not stops(prompt, chorus + "[Verse 2]\nOutside the door\n" + chorus.split("Lyrics:\n")[1])

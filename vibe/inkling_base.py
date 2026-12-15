@@ -5,7 +5,9 @@ import os
 import torch
 
 from inkling2_native.base_runtime import BaseRuntime
-from inkling_song import song_context, song_end, song_profile, song_teacher_rejection, visible_example_lyrics
+from inkling_song import (
+    song_context, song_end, song_profile, song_teacher_rejection, stalled_song_line, visible_example_lyrics,
+)
 from inkling_vibe import PROTOCOL, InklingVibeModel
 from particle_sliders_vibe.text_backend import ContinuationPrompts, TextBackend, TextGpuLimits, TextRecipe
 from particle_sliders_vibe.text_model import PROFILE, TextAdapter, TextModel
@@ -149,6 +151,11 @@ class PassageEnd(StoppingCriteria):
                 text = text.lstrip()
             if partial or (catalog and text.casefold().startswith(("style:", "lyrics:", "[intro]", "[verse"))):
                 stops.append(song_end(partial + text, excerpt=excerpt))
+                continue
+            # A bare song title may elicit a comma-separated list instead of
+            # a Style heading. It can stall without ever reaching punctuation.
+            if catalog and (stalled_song_line(text) or (not text and len(row) >= 192)):
+                stops.append(True)
                 continue
             sentence = text.rstrip(" ”’\"'").endswith(endings)
             stops.append("\n" in text or (len(row) >= 24 and sentence))

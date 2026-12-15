@@ -344,15 +344,20 @@ def song_context(prefix):
     return catalog, excerpt, partial
 
 
-def song_end(text, *, excerpt=False):
-    """End a song at the end of its outro. Blank lines between stanzas are normal."""
-    if excerpt:
-        return _excerpt_end(text)
+def stalled_song_line(text):
+    """Detect a loop in one line, including an unlabeled catalog description."""
     # Check as tokens arrive, even when the generator never emits a newline.
     # A full match needs at most 4 * 384 characters. Keep the per-token scan
     # bounded even for a very long prefilled draft.
     tail = text[-1540:].rstrip("\r\n").rpartition("\n")[2]
-    if len(tail) >= 192 and _INLINE_LOOP.search(tail):
+    return len(tail) >= 192 and _INLINE_LOOP.search(tail) is not None
+
+
+def song_end(text, *, excerpt=False):
+    """End a song at the end of its outro. Blank lines between stanzas are normal."""
+    if excerpt:
+        return _excerpt_end(text)
+    if stalled_song_line(text):
         return True
     if text.casefold().rstrip().endswith("[end]"):
         return True
