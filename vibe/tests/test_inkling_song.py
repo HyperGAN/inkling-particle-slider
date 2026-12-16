@@ -431,6 +431,32 @@ def test_interactive_titles_retain_stall_checks_with_or_without_headers():
         assert _stopped(_sample_boundary(), text)
 
 
+@pytest.mark.parametrize("outro", ["Outro:", "[Outro]", "  OUTRO :", "[Outro - fade]"])
+@pytest.mark.parametrize("heading", ["Musical Elements:", "Lyrical Themes:\n", "Production Notes:\r\n"])
+def test_interactive_song_stops_before_production_notes_and_keeps_the_whole_outro(outro, heading):
+    end = _sample_boundary()
+    draft = " A quiet tune.\nKey: D major\nMusical Elements: strings\nLyrics:\nVerse 1:\nAn orange kite\n"
+    draft += f"Chorus:\nLet it rise\n{outro}\nWe let out the line\nAnd watched it fly\n"
+    for i in range(1, len(draft) + 1):
+        assert not _stopped(end, draft[:i])
+    assert _stopped(end, draft + heading)
+    reply = end.finish(_reply(draft + heading))
+    assert reply["text"] == draft.strip()
+    assert _characters(reply["tokens"]).strip() == reply["text"]
+    assert reply["finish_reason"] == "stop"
+
+
+def test_plain_outro_needs_lyrics_and_a_boundary():
+    end = _sample_boundary()
+    title = "A tune.\nVerse 1:\nThe string runs out\n\nOutro:\n"
+    assert not _stopped(end, title + "\n")
+    assert not _stopped(end, title + "Look up:\n")
+    assert not _stopped(end, title + "The wind shifts\nKey to the door:\n")
+    assert not _stopped(end, title + "The wind shifts\n")
+    assert _stopped(end, title + "The wind shifts\nGoodbye\r\n\r\n")
+    assert not _stopped(_sample_boundary(), "Style: quiet\nLyrics:\n[Intro]\nTempo: 64\n")
+
+
 def test_interactive_stopping_is_request_local_and_preserves_the_prompt(monkeypatch):
     from inkling_base import InklingBaseModel, SongIdeaEnd, VerseVariation
 

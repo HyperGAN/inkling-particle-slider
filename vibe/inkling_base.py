@@ -170,8 +170,36 @@ class PassageEnd(StoppingCriteria):
 
 
 _OPEN_TITLE = re.compile(r"song (?:idea|title):[ \t]*\S[^\r\n]*\r?\n[ \t]*description:", re.I)
-_SONG_FIELD = re.compile(r"^[ \t]*(?:(?:style|lyrics)[ \t]*:|\[(?:intro|verse|chorus)\b)", re.M | re.I)
+_SONG_FIELD = re.compile(
+    r"^[ \t]*(?:(?:style|lyrics|intro|verse(?:[ \t]+\d+)?|chorus)[ \t]*:|\[(?:intro|verse|chorus)\b)",
+    re.M | re.I,
+)
 _NEXT_ENTRY = re.compile(r"\n[ \t]*(?:song (?:idea|title)|title|description)[ \t]*:", re.I)
+_OUTRO = re.compile(r"^[ \t]*(?:\[outro\b[^\]\n]*\]|outro[ \t]*:)", re.M | re.I)
+_NOTES = re.compile(
+    r"\n[ \t]*(?:musical (?:elements|style|notes|analysis)|lyrical (?:themes|devices|structure|analysis)"
+    r"|production notes|song (?:analysis|structure|meaning)|instrumentation|arrangement|notes|tempo|key)[ \t]*:",
+    re.I,
+)
+
+
+def _after_lyrics(text):
+    """Find a new postscript only after a sung outro, including plain 'Outro:'."""
+    if outro := _OUTRO.search(text):
+        notes = _NOTES.search(text, outro.end())
+        if notes and text[outro.end():notes.start()].strip():
+            return notes
+    return None
+
+
+def _interactive_end(text):
+    # A tokenizer can emit the colon and the next line break together.
+    if ":" in text[-32:] and (_NEXT_ENTRY.search(text) or _after_lyrics(text)):
+        return True
+    if text.endswith("\n") and (outro := _OUTRO.search(text)):
+        body = text[outro.end():]
+        return bool(body.strip() and re.search(r"\r?\n[ \t]*\r?\n\Z", body))
+    return False
 
 
 class SongIdeaEnd(StoppingCriteria):
@@ -191,9 +219,7 @@ class SongIdeaEnd(StoppingCriteria):
         # answer in case the extra text never turns into a song.
         tokens = input_ids[0, self.prompt_length:].tolist()
         text = self.tokenizer.decode(tokens, skip_special_tokens=True).lstrip()
-        stop = song_end(text) or (not text and len(tokens) >= 192)
-        if text.endswith(":") and _NEXT_ENTRY.search(text):
-            stop = True
+        stop = song_end(text) or _interactive_end(text) or (not text and len(tokens) >= 192)
         if not self.in_song:
             self.in_song = bool(_SONG_FIELD.search(text))
             if self.first_break is None and _passage_end(text, len(tokens)):
@@ -212,7 +238,7 @@ class SongIdeaEnd(StoppingCriteria):
         if not self.in_song and self.first_break:
             tokens = tokens[:self.first_break]
         text = self.tokenizer.decode(tokens, skip_special_tokens=True).strip()
-        if extra := _NEXT_ENTRY.search(text):
+        if extra := _after_lyrics(text) or _NEXT_ENTRY.search(text):
             # A delimiter can span several tokens or share one with a newline.
             while tokens and len(text) > extra.start():
                 tokens = tokens[:-1]
