@@ -219,6 +219,46 @@ def _style(value):
 # (especially returning choruses) must never complete this pattern.
 _INLINE_LOOP = re.compile(r"([^\r\n]{48,384}?)\1{3}")
 
+# A repeated chorus in a different section is normal. A decoder can also
+# cycle through a whole stanza without repeating any two adjacent lines.
+_MAX_CYCLE = 64
+
+
+def _repeat_cut(lines, end):
+    """Index just after the first copy of a stalled block ending at end."""
+    if end >= 6 and lines[end - 6:end] == [lines[end - 1]] * 6:
+        return end - 5
+    # Require three full copies and at least 24 lines, so a short refrain
+    # can repeat several times. Only check periods that end on the same line.
+    if end < 24:
+        return None
+    for period in range(2, min(_MAX_CYCLE, end // 3) + 1):
+        if lines[end - period - 1] != lines[end - 1]:
+            continue
+        copies = max(3, (24 + period - 1) // period)
+        start = end - copies * period
+        if start >= 0 and lines[start:end - period] == lines[start + period:end]:
+            return start + period
+    return None
+
+
+def repeated_lyric_tail(text):
+    """Character offset of the second copy in a loop at the end of one section."""
+    rows = []
+    offset = len(text)
+    for line in reversed(text.splitlines(keepends=True)):
+        offset -= len(line)
+        clean = line.strip()
+        if clean.startswith("[") and clean.endswith("]"):
+            break
+        if key := _line_key(line):
+            rows.append((key, offset))
+            if len(rows) == 3 * _MAX_CYCLE:
+                break
+    rows.reverse()
+    cut = _repeat_cut([key for key, _ in rows], len(rows))
+    return rows[cut][1] if cut is not None else None
+
 
 def full_song_rejection(text, cue=""):
     """Apply the same length and originality checks to both measured teacher cues."""
@@ -233,6 +273,12 @@ def full_song_rejection(text, cue=""):
     if re.search(r"(?im)^\s*(?:\.{3,}|…|<[^>]+>|\(?repeat (?:the )?chorus\)?)\s*$", lyrics):
         return "The song contains placeholders"
     parts = _parts(lyrics)
+    # Check the entire reply, including stored candidates that ran past a loop.
+    for _, lines in parts:
+        for end in range(6, len(lines) + 1):
+            if (_repeat_cut(lines, end) is not None
+                    or (end >= 30 and len(set(lines[end - 30:end])) <= 7)):
+                return "The song repeats a block of lyrics in a loop"
     if parts and parts[-1] == ("end", []):
         parts.pop()
     if (not parts or not parts[0][0].startswith("intro") or not parts[0][1] or
@@ -372,7 +418,7 @@ def song_end(text, *, excerpt=False):
     # teachers. A recurring musical hook in a normal chorus stays intact.
     if text.endswith("\n"):
         lines = text.rstrip().splitlines()
-        if len(lines) >= 6 and len(set(lines[-6:])) == 1:
+        if len(lines) >= 6 and (len(set(lines[-6:])) == 1 or repeated_lyric_tail(text) is not None):
             return True
         if len(lines) >= 30 and len(set(lines[-30:])) <= 7:
             return True

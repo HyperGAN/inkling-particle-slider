@@ -431,6 +431,70 @@ def test_interactive_titles_retain_stall_checks_with_or_without_headers():
         assert _stopped(_sample_boundary(), text)
 
 
+@pytest.mark.parametrize("period", [8, 12, 17, 64])
+def test_repeating_outro_stops_at_three_cycles_and_keeps_one_copy(period):
+    end = _sample_boundary()
+    start = SONG.rstrip() + "\n"
+    cycle = "".join(f"Leave the light at number {i}\n" for i in range(period))
+    assert not _stopped(end, start + cycle * 2)
+    stalled = start + cycle * 3
+    assert not _stopped(end, stalled[:-1])
+    assert _stopped(end, stalled)
+    kept = end.finish(_reply(stalled))
+    assert kept == _reply(start + cycle)
+    assert full_song_rejection(kept["text"]) is None
+    assert "loop" in full_song_rejection(stalled)
+    assert "loop" in full_song_rejection(stalled + "[End]")
+    cue = prepare_song_scene(full_row())["treatments"][0]["positive"]
+    assert "loop" in song_teacher_rejection(song_prefix("Last Stop"), cue, _reply(stalled))
+    prefix = song_prefix("A street lamp")
+    stop = PassageEnd(SimpleNamespace(decode=_characters), len(prefix))
+    assert stop(torch.tensor([list(map(ord, prefix + stalled))]), None).item()
+
+
+def test_cycle_check_keeps_normal_chorus_returns_and_long_unfinished_outros():
+    chorus = "".join(f"The glimmer at street {i}\n" for i in range(8))
+    for draft in (SONG + "\n" + chorus * 2,
+                  SONG + "\n" + "".join(f"New line {i}\n" for i in range(500))):
+        assert not song_end(draft)
+        assert not _stopped(_sample_boundary(), draft)
+        assert full_song_rejection(draft) is None
+    separated = ("[Chorus]\n" + chorus) * 3
+    assert not song_end(separated)
+    assert not song_end("[Outro]\n" + chorus * 2 + "New words\n" + chorus)
+
+
+def test_loop_guard_preserves_short_hooks_and_stops_repeated_punctuation():
+    assert song_end("...\n" * 6)
+    hook = "Lights below\nSails above\n"
+    start = SONG.rstrip() + "\n"
+    assert not song_end(start + hook * 11)
+    end = _sample_boundary()
+    loop = start + hook * 12
+    assert _stopped(end, loop)
+    assert end.finish(_reply(loop)) == _reply(start + hook)
+    assert "loop" in full_song_rejection(loop)
+
+
+def test_repeat_guard_handles_spacing_and_never_discloses_suppressed_tokens():
+    start = " Quiet piano.\nVerse 1:\nThe air grows still\nOutro:\nWe can go now\n"
+    cycle = "".join(f"Blue light number {i}\n" for i in range(10))
+    stalled = start + cycle + cycle.upper().replace("\n", "!  \r\n") + cycle
+    end = _sample_boundary()
+    assert _stopped(end, stalled)
+    reply = _reply(stalled)
+    assert end.finish(reply) == _reply(start + cycle)
+    suppressed = dict(reply, text="")
+    assert end.finish(suppressed) == suppressed
+
+
+def test_loop_in_one_section_cannot_qualify_even_if_the_file_continues():
+    cycle = "".join(f"The tide rises {i}\n" for i in range(12))
+    for lines in (cycle * 3, "Same line\n" * 6):
+        assert "loop" in full_song_rejection(SONG.replace("[Verse 2]", lines + "[Verse 2]"))
+        assert "loop" in full_song_rejection(SONG + "\n" + lines)
+
+
 @pytest.mark.parametrize("outro", ["Outro:", "[Outro]", "  OUTRO :", "[Outro - fade]"])
 @pytest.mark.parametrize("heading", ["Musical Elements:", "Lyrical Themes:\n", "Production Notes:\r\n"])
 def test_interactive_song_stops_before_production_notes_and_keeps_the_whole_outro(outro, heading):

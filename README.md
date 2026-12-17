@@ -141,8 +141,14 @@ chorus opens with two identical lines, the sampler encourages a different
 third line. If five consecutive lines vary only by a number, the sampler
 encourages a new opening on the next line. Neither check ends the song.
 The whole chorus can still return later. The worker keeps a following
-title out of the answer. Training, scoring and saved comparisons continue
-to use `reply` with their original stop rules.
+title out of the answer.
+
+Both interactive sampling and full-song training stop a loop of six
+identical lines or a block of 2 to 64 lines that repeats at least three
+times over at least 24 sung lines in one section. Studio keeps the first
+copy when the interactive song stalls this way in the outro. Training
+rejects the looping song. These checks leave the full token budget
+available for longer songs with new material.
 
 You can also paste a partially written entry after `Description:`, starting
 with `Style:` and then `Lyrics:`. Blank lines between stanzas are fine. The

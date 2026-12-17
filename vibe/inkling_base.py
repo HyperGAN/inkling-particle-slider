@@ -8,7 +8,8 @@ import torch
 
 from inkling2_native.base_runtime import BaseRuntime
 from inkling_song import (
-    song_context, song_end, song_profile, song_teacher_rejection, stalled_song_line, visible_example_lyrics,
+    repeated_lyric_tail, song_context, song_end, song_profile, song_teacher_rejection,
+    stalled_song_line, visible_example_lyrics,
 )
 from inkling_vibe import PROTOCOL, InklingVibeModel
 from particle_sliders_vibe.text_backend import ContinuationPrompts, TextBackend, TextGpuLimits, TextRecipe
@@ -238,9 +239,17 @@ class SongIdeaEnd(StoppingCriteria):
         if not self.in_song and self.first_break:
             tokens = tokens[:self.first_break]
         text = self.tokenizer.decode(tokens, skip_special_tokens=True).strip()
-        if extra := _after_lyrics(text) or _NEXT_ENTRY.search(text):
+        extra = _after_lyrics(text) or _NEXT_ENTRY.search(text)
+        cut = extra.start() if extra else None
+        if outro := _OUTRO.search(text):
+            # Only the interactive answer can discard duplicate outro lines.
+            # Teacher selection must see the stalled reply and reject it.
+            repeat = repeated_lyric_tail(text)
+            if repeat is not None and repeat > outro.end() and (cut is None or repeat < cut):
+                cut = repeat
+        if cut is not None:
             # A delimiter can span several tokens or share one with a newline.
-            while tokens and len(text) > extra.start():
+            while tokens and len(text) > cut:
                 tokens = tokens[:-1]
                 text = self.tokenizer.decode(tokens, skip_special_tokens=True).strip()
         if len(tokens) == len(reply["tokens"]):
