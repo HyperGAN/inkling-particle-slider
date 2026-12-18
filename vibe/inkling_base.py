@@ -314,7 +314,8 @@ class VerseVariation:
                 # constrain the words that follow the new opening.
                 first = self.tokenizer(line, add_special_tokens=False)["input_ids"][0]
                 scores[row, first] = -float("inf")
-            if self.interactive and tag.casefold().strip() in ("chorus", "final chorus"):
+            # A role or tempo in [Chorus - Both - 84 BPM] still marks a chorus.
+            if self.interactive and re.match(r"(?:final\s+)?chorus\b", tag.strip(), re.I):
                 if (token := self._repeated_hook(body)) is not None:
                     scores[row, token] = -float("inf")
                 continue

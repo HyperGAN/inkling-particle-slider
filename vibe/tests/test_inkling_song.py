@@ -600,7 +600,10 @@ def test_variation_only_targets_a_third_matching_hook_in_the_current_chorus():
         return scores[0, ord(token)].isfinite().item()
 
     hook = "Bring me the light\n"
-    for header in ("[Chorus]\n", "[Final Chorus]\n"):
+    for header in (
+        "[Chorus]\n", "[Final Chorus]\n", "[Chorus - Both]\n", "[Final Chorus - Both - 84 BPM]\n",
+        "[CHORUS: Her]\n", "[ Final  Chorus (quietly) ]\n", "[Chorus 2]\n", "[Chorus — Whispered]\n",
+    ):
         assert allowed(header + hook + "Bring me", " ")
         assert not allowed(header + hook * 2 + "Bring me", " ")
         assert allowed(header + hook * 2 + "Bring me", " ", vary=False)
@@ -608,7 +611,10 @@ def test_variation_only_targets_a_third_matching_hook_in_the_current_chorus():
         assert allowed(header + hook + "Show me the way\nBring me", " ")
         assert allowed(header + hook * 2 + "[Verse 2]\nOnce\n" + header + "Bring me", " ")
         assert not allowed(header + "Wait\nWait\n", "W")
-    for header in ("[Intro]\n", "[Outro]\n", "[Bridge]\n"):
+    for header in (
+        "[Intro]\n", "[Outro]\n", "[Bridge]\n", "[Final Verse]\n", "[Pre-Chorus]\n",
+        "[Post Chorus - Both]\n", "[Chorusless]\n", "[Chorusline]\n", "[Final Chorusline]\n",
+    ):
         assert allowed(header + hook * 2 + "Bring me", " ")
 
 

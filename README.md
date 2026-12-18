@@ -138,8 +138,10 @@ use the full remaining budget. Otherwise it returns the original prose
 answer. This applies to a fresh title with an empty description, alone or
 after a complete example. Both receive the verse repetition check. If a
 chorus opens with two identical lines, the sampler encourages a different
-third line. If five consecutive lines vary only by a number, the sampler
-encourages a new opening on the next line. Neither check ends the song.
+third line. This also applies to headings with a role or tempo, such
+as `[Chorus - Both]` or `[Final Chorus - Both - 84 BPM]`. If five
+consecutive lines vary only by a number, the sampler encourages a new
+opening on the next line. Neither check ends the song.
 The whole chorus can still return later. The worker keeps a following
 title out of the answer.
 
