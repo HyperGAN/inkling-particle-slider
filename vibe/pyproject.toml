@@ -10,7 +10,7 @@ requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
-  "particle-sliders-vibe[text-engine] @ git+https://github.com/HyperGAN/particle-sliders.git@173af95a179139a791229c451ffcbcc7a5fff4aa#subdirectory=packages/particle-sliders-vibe",
+  "particle-sliders-vibe[text-engine] @ git+https://github.com/HyperGAN/particle-sliders.git@344f5db6a8736da69a6b3c56d0d1bf106ec6ae2d#subdirectory=packages/particle-sliders-vibe",
   "transformers @ git+https://github.com/huggingface/transformers.git@6173a2f679ff4ed393afc499aefc569da7e68bc1",
   "triton==3.7.1",
 ]
@@ -27,7 +27,7 @@ inkling-2-mini-base = "particle_sliders_vibe.text_merge:merge"
 
 [tool.setuptools]
 packages = ["inkling2_native"]
-py-modules = ["inkling_vibe", "inkling_base"]
+py-modules = ["inkling_vibe", "inkling_base", "inkling_song"]
 
 [tool.setuptools.package-data]
 inkling2_native = ["model-lock*.json"]

@@ -69,8 +69,8 @@ configuration and end token from the chat model. Install the same `vibe`
 package in a separate Linux Python 3.12 CUDA environment with Torch 2.13.
 The Base plugin uses the existing packed three-pass tower, memory-mapped
 expert placement and 96 joint2 projection targets for regular training.
-New fits use ParticleGAN 0.18.1 with Unified v20. The loader also replays
-0.17.0 Base exports using the geometry saved with the weights.
+New fits use ParticleGAN 0.19.1 with Unified v21. The loader also replays
+0.17.0, 0.18.x, and 0.19.0 Base exports using the geometry saved with the weights.
 
 ```bash
 python -m pip install ./vibe
@@ -80,17 +80,83 @@ export CUDA_VISIBLE_DEVICES=0
 inkling-base-vibe --snapshot ./model-base --prompt $'Interviewer: What do you like to eat for lunch?\nGuest:'
 ```
 
-The model continues the exact prefix. Use up to 256 tokens, including any
-teaching example. Generation ends at EOS, the first line break after text,
-a sentence boundary after 24 tokens, or the 256-token cap. Review the
-completion before sharing it. Short Q/A prompts sometimes elicit
-a translation. The built-in questions use explicit interviewer and guest
-labels to make the intended continuation clearer.
+The model continues the exact prefix. A prompt can contain up to 16,384
+tokens, including any teaching example. The reply has a separate 16,384-token
+budget. The runtime processes long prefixes in 512-token chunks. Most
+interview answers stop at a line break or the end of a sentence. The built-in
+questions use speaker labels to make the intended continuation clearer.
+
+On a large GPU, set `INKLING_BASE_CACHE_MAPPED=1` before starting the
+Base worker to reuse the exact packed expert codes on CUDA across tokens.
+This option raises the allocator ceiling from 20 to 28 GiB. It keeps the
+same mapped checkpoint and decoder and skips the cache if the staging
+space plus 8 GiB of working memory would exceed the allocator budget or
+consume the 5 GiB device reserve. The default keeps the smaller footprint.
 
 With `NANOGPT_API_KEY` set, train a new adapter using the shared writer and
 judge. Override the writer with `INKLING_BASE_PROMPT_MODEL`. The writer
 supplies worked examples on unrelated topics. Examples condition the
 teachers only. Strength selection and inference use the plain prefix.
+
+For a song catalog, put `Style:` and `Lyrics:` on successive lines of the
+training description. For each topic the writer creates one new title and
+three complete songs on other subjects. Each song comes with an alternative
+arrangement description. The trainer checks that both versions of the chosen
+example elicit a complete new song before accepting the pair.
+
+An accepted song needs a detailed style paragraph, a sung intro, at least
+three developed verses, a returning chorus and a sung outro. It must have at
+least 24 sung lines and 120 lyric words. The trainer rejects early cutoffs,
+copied verses and collapsed repetitions. Ask for a snippet or only the first
+verse to train on short entries instead. Use a fresh run when switching formats.
+
+For a full draft in Studio, choose **Full song example** in **Create**.
+Replace the selected title and leave the last `Description:` blank. You can
+edit the example above it to change the sound or structure. With a slider
+loaded, choose **Sample text sliders** to compare the two versions.
+
+To try a title alone, choose **Song idea** or use a prompt like this at the
+command line. Leave the description open.
+
+```text
+Song idea: "The Broken Lift"
+Description:
+```
+
+For an example-led completion, paste one finished catalog entry in that
+format, with a descriptive `Style:` and the complete `Lyrics:` through a
+sung outro. Add a blank line and the same two-line prefix with a different
+title. Leave the second `Description:` empty. The model sees exactly what
+you typed. During decoding, the worker blocks eight-token phrases copied
+from the example lyrics and discourages repeated six-token phrases within
+verses. Choruses can return.
+
+In Studio, `interactive_reply` checks whether a prose description leads
+into lyrics. It reads up to 384 more tokens after the first natural prose
+break looking for a song heading. If it finds one, the rest of the song can
+use the full remaining budget. Otherwise it returns the original prose
+answer. This applies to a fresh title with an empty description, alone or
+after a complete example. Both receive the verse repetition check. If a
+chorus opens with two identical lines, the sampler encourages a different
+third line. This also applies to headings with a role or tempo, such
+as `[Chorus - Both]` or `[Final Chorus - Both - 84 BPM]`. If five
+consecutive lines vary only by a number, the sampler encourages a new
+opening on the next line. Neither check ends the song.
+The whole chorus can still return later. The worker keeps a following
+title out of the answer.
+
+Both interactive sampling and full-song training stop a loop of six
+identical lines or a block of 2 to 64 lines that repeats at least three
+times over at least 24 sung lines in one section. Studio keeps the first
+copy when the interactive song stalls this way in the outro. Training
+rejects the looping song. These checks leave the full token budget
+available for longer songs with new material.
+
+You can also paste a partially written entry after `Description:`, starting
+with `Style:` and then `Lyrics:`. Blank lines between stanzas are fine. The
+model can continue to the end of the outro. The token limit is a ceiling.
+A model can still produce a short prose description or stop early, so
+compare replies with the slider on and off.
 
 ```bash
 inkling-base-vibe --snapshot ./model-base --vibe "a playful old pirate" --out ./runs/pirate
@@ -112,7 +178,7 @@ A saved merge needs matching placements across its sources.
 
 ## Train a slider from a phrase
 
-The separate `vibe` package runs the shared text `--vibe` workflow on Inkling’s frozen three-pass CUDA model and trains with stock Unified v20 from ParticleGAN 0.18.1. Start in a separate Python 3.12 environment, install a CUDA build of Torch 2.13, and install the product from this checkout.
+The separate `vibe` package runs the shared text `--vibe` workflow on Inkling’s frozen three-pass CUDA model and trains with stock Unified v21 from ParticleGAN 0.19.1. Start in a separate Python 3.12 environment, install a CUDA build of Torch 2.13, and install the product from this checkout.
 
 ```sh
 python -m pip install ./vibe
@@ -139,8 +205,8 @@ inkling-vibe --snapshot ./model --prompt "Welcome a neighbor to the garden." --a
 ## Train and evaluate
 
 For a fresh run, install this checkout with `python -m pip install .` in a
-CUDA environment. It uses ParticleGAN 0.18.1 and Particle Sliders Core
-0.18.1 with stock Unified v20 and explicit continuous penalties. Download
+CUDA environment. It uses ParticleGAN 0.19.1 and Particle Sliders Core
+0.19.1 with stock Unified v21 and explicit continuous penalties. Download
 the pinned model as above, then run the
 [bullet-margin experiment](experiments/bullet-margin/run_search.py) from
 the repository root. It captures native teacher responses and retains
