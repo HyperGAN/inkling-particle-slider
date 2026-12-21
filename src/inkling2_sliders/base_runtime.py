@@ -18,7 +18,7 @@ from .paired_runtime import Runtime, source_sha
 MODEL_ID = "thinkingmachines/Inkling-2-Mini-Base"
 REVISION = "b733a3f3232b24bf3f8015d80ca16705d972d40a"
 LOCK = Path(__file__).with_name("model-lock-base.json")
-MAX_PROMPT = 256
+MAX_PROMPT = 16384
 
 
 def verify_snapshot(path):
