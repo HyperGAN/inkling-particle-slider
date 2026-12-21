@@ -17,6 +17,7 @@ PROTOCOL = "three-pass-last-token-qkvo-cycle28-v1"
 # The only change in the hashed native files is slider.py's training version check.
 PAIRED_SOURCE_018 = "165aedf3c93cd3853ad0e98c691ab7945419caf06cfc00d400f11f6031ef4c87"
 PAIRED_SOURCE_0181 = "6aeb8a875b49ed2a3ce648e3df2c7cd2f6eb4b736bcdf03b6ef618a1084429d1"
+PAIRED_SOURCE_0191 = "d9d902120bf5f6eafa239b1d42d484d48ad4ff7c36f33f02cbbc5a65b689ad9e"
 LAST_BLOCK = "last-block-attention-v1"
 ALL_QO = "all-layers-qo-v2"
 # These digests correspond to deployed native loaders. Every model file, the
@@ -78,8 +79,11 @@ class InklingVibeModel(TextModel):
             return False
         protocol = previous.get("protocol")
         source = previous["native"].get("implementation_sha256")
-        if (protocol == PROTOCOL and self.identity["native"].get("implementation_sha256") == PAIRED_SOURCE_0181
-                and source == PAIRED_SOURCE_018):
+        earlier = {
+            PAIRED_SOURCE_0191: (PAIRED_SOURCE_0181, PAIRED_SOURCE_018),
+            PAIRED_SOURCE_0181: (PAIRED_SOURCE_018,),
+        }.get(self.identity["native"].get("implementation_sha256"), ())
+        if protocol == PROTOCOL and source in earlier:
             return previous == dict(self.identity, native=dict(self.identity["native"], implementation_sha256=source))
         return source in HISTORICAL_SOURCES.get(protocol, ()) and previous == dict(
             self.identity, protocol=protocol,
