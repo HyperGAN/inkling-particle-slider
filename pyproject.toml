@@ -12,8 +12,8 @@ dependencies = [
   "triton==3.7.1",
   "safetensors==0.8.0",
   "accelerate==1.16.0",
-  "particlegan==0.19.1",
-  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@62a5a721abc6777cdfdaeeeb653cc2c13b951c6f#subdirectory=packages/particle-sliders-core",
+  "particlegan==0.20.0",
+  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@f5fbe3403a881c7be3838f42864c2d2918af8b8c#subdirectory=packages/particle-sliders-core",
   "transformers @ git+https://github.com/huggingface/transformers.git@6173a2f679ff4ed393afc499aefc569da7e68bc1",
 ]
 

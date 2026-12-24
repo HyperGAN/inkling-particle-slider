@@ -10,7 +10,8 @@ from torch import nn
 from inkling2_native import base_runtime
 from inkling2_native.paired_runtime import attention_targets
 from inkling_base import (BACKEND, BASE_SOURCE_017, BASE_SOURCE_018, BASE_SOURCE_0181, BASE_SOURCE_LONG,
-                          BASE_SOURCE_LONG_0181, BASE_SOURCE_LONG_0191, MODEL, InklingBaseModel)
+                          BASE_SOURCE_LONG_0181, BASE_SOURCE_LONG_0191, BASE_SOURCE_LONG_0200, MODEL,
+                          InklingBaseModel)
 from inkling_vibe import InklingVibeModel
 from particle_sliders_vibe.text_model import PROFILE, PROFILE_FORMATS, geometry
 
@@ -40,7 +41,7 @@ def test_base_checksum_and_revision_isolation(tmp_path, monkeypatch):
     assert len(lock[base_runtime.native.SHARD]) == 64
     monkeypatch.setattr(base_runtime.native, "file_sha", lambda path: lock[path.name])
     identity = base_runtime.verify_snapshot(tmp_path)
-    assert identity["implementation_sha256"] == BASE_SOURCE_LONG_0191
+    assert identity["implementation_sha256"] == BASE_SOURCE_LONG_0200
     assert identity["model"] == "thinkingmachines/Inkling-2-Mini-Base"
     assert identity["revision"] == "b733a3f3232b24bf3f8015d80ca16705d972d40a"
     for changed in lock:
@@ -79,6 +80,9 @@ def test_base_uses_the_same_96_native_targets_and_rejects_chat_weights(tmp_path)
     (BASE_SOURCE_LONG_0191, BASE_SOURCE_LONG_0181), (BASE_SOURCE_LONG_0191, BASE_SOURCE_LONG),
     (BASE_SOURCE_LONG_0191, BASE_SOURCE_0181), (BASE_SOURCE_LONG_0191, BASE_SOURCE_018),
     (BASE_SOURCE_LONG_0191, BASE_SOURCE_017),
+    (BASE_SOURCE_LONG_0200, BASE_SOURCE_LONG_0191), (BASE_SOURCE_LONG_0200, BASE_SOURCE_LONG_0181),
+    (BASE_SOURCE_LONG_0200, BASE_SOURCE_LONG), (BASE_SOURCE_LONG_0200, BASE_SOURCE_0181),
+    (BASE_SOURCE_LONG_0200, BASE_SOURCE_018), (BASE_SOURCE_LONG_0200, BASE_SOURCE_017),
 ])
 def test_base_replays_only_the_reviewed_earlier_native_implementation(current, earlier):
     model = nn.Module()
