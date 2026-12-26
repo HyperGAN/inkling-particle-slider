@@ -160,8 +160,8 @@ def _validate(options):
         raise ValueError("Inkling training requires exact model, device, data, budget, rates and EMA fields")
     require_no_weight_ema(options["ema_decay"])
     if (version("particle-sliders-core"), PG_VERSION, version("particlegan"), PRESET) != (
-            "0.20.0", "0.20.0", "0.20.0", "unified_v22"):
-        raise ValueError("install the reviewed Particle Sliders core and ParticleGAN 0.20.0 for Unified v22")
+            "0.20.1", "0.20.1", "0.20.1", "unified_v22"):
+        raise ValueError("install the reviewed Particle Sliders core and ParticleGAN 0.20.1 for Unified v22")
     device = torch.device(options["device"])
     if device.type != "cuda" or device.index is None:
         raise ValueError("production training requires explicit CUDA placement")

@@ -21,6 +21,7 @@ MODEL = "inkling-2-mini-base"
 # The long-prefix runtime changes the input cap. Updating the fresh trainer
 # changes only the version check in slider.py. Other identity fields,
 # including all model files, placement and storage, still have to match.
+BASE_SOURCE_LONG_0201 = "c20ccfb873c34144054e2ee939b128e9321e07ad51296f09a66544a43c315b13"
 BASE_SOURCE_LONG_0200 = "67715382b0d679d7cce034b23fa487a766ab0a550d8ad9965c53187a1a001197"
 BASE_SOURCE_LONG_0191 = "67ce7fe5fe6aad4db162c32b0ee2938acc70e98671699c1643ea9159acc5e0a8"
 BASE_SOURCE_LONG_0181 = "4c89f35bade9f3b002280de3909f877de1b12bb4d66f5c2e154ed00ecc875ad6"
@@ -351,6 +352,10 @@ class InklingBaseModel(InklingVibeModel):
             return True
         native = self.identity["native"]
         earlier = {
+            BASE_SOURCE_LONG_0201: (
+                BASE_SOURCE_LONG_0200, BASE_SOURCE_LONG_0191, BASE_SOURCE_LONG_0181, BASE_SOURCE_LONG,
+                BASE_SOURCE_0181, BASE_SOURCE_018, BASE_SOURCE_017,
+            ),
             BASE_SOURCE_LONG_0200: (
                 BASE_SOURCE_LONG_0191, BASE_SOURCE_LONG_0181, BASE_SOURCE_LONG,
                 BASE_SOURCE_0181, BASE_SOURCE_018, BASE_SOURCE_017,

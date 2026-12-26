@@ -22,8 +22,8 @@ def test_fresh_training_refuses_a_stale_engine_before_allocating(package, monkey
 
     options = dict(model_dir="", device="cuda:0", training_file="", training_sha256="",
                    steps=1, seed=0, batch=1, rates={}, ema_decay=None, storage="mmap")
-    monkeypatch.setattr(slider, "version", lambda name: "0.19.1" if name == package else "0.20.0")
-    with pytest.raises(ValueError, match="ParticleGAN 0.20.0"):
+    monkeypatch.setattr(slider, "version", lambda name: "0.20.0" if name == package else "0.20.1")
+    with pytest.raises(ValueError, match="ParticleGAN 0.20.1"):
         slider._validate(options)
 
 

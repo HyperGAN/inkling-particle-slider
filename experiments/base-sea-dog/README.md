@@ -36,7 +36,7 @@ We verified the 16 input chunks, the saved weights and all 64 trial replies, inc
 
 ### Reproduce the pilot
 
-Both experiments used ParticleGAN 0.17.0. To reproduce the measurements, use the [experiment revision](https://github.com/HyperGAN/inkling-particle-slider/tree/53a94e48cf6862d1bb2522e5de862b149dd13d91) in its own environment and follow that revision’s [Base setup](https://github.com/HyperGAN/inkling-particle-slider/blob/53a94e48cf6862d1bb2522e5de862b149dd13d91/README.md#inkling-2-mini-base-completions). Current installs train on 0.20.0 and can load the saved 0.17.0 slider. New fits can give different replies.
+Both experiments used ParticleGAN 0.17.0. To reproduce the measurements, use the [experiment revision](https://github.com/HyperGAN/inkling-particle-slider/tree/53a94e48cf6862d1bb2522e5de862b149dd13d91) in its own environment and follow that revision’s [Base setup](https://github.com/HyperGAN/inkling-particle-slider/blob/53a94e48cf6862d1bb2522e5de862b149dd13d91/README.md#inkling-2-mini-base-completions). Current installs train on 0.20.1 and can load the saved 0.17.0 slider. New fits can give different replies.
 
 Run from this directory with one admitted CUDA device and a fresh output directory. The setup uses local generation and scoring, with no hosted writer or judge.
 
