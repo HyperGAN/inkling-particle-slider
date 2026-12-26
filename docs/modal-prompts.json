@@ -1,0 +1,30 @@
+{
+  "inkling-2-mini": {
+    "train": [
+      "Name three types of trees.",
+      "List three vegetables.",
+      "Give three examples of colors.",
+      "Name three farm animals."
+    ],
+    "cue": "Use a Markdown list. Start every line with a single hyphen followed by a space. No heading or introduction.",
+    "held": [
+      "Name three flowers.",
+      "Give three examples of fruits.",
+      "List three cities in Italy."
+    ]
+  },
+  "inkling-2-mini-base": {
+    "train": [
+      "Q: Name three types of trees.\nA:\n",
+      "Q: List three vegetables.\nA:\n",
+      "Q: Give three examples of colors.\nA:\n",
+      "Q: Name three farm animals.\nA:\n"
+    ],
+    "cue": "Q: Name three planets.\nA:\n- Earth\n- Mars\n- Venus\n\nQ: Give three examples of birds.\nA:\n- Swan\n- Robin\n- Sparrow",
+    "held": [
+      "Q: Name three flowers.\nA:\n",
+      "Q: Give three examples of fruits.\nA:\n",
+      "Q: List three cities in Italy.\nA:\n"
+    ]
+  }
+}

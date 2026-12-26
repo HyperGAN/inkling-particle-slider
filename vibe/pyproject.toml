@@ -4,23 +4,30 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "inkling-particle-vibe"
-version = "0.3.0"
+version = "0.4.0"
 description = "Phrase-trained Inkling 2 Mini text adapters using the shared Anima-style vibe workflow"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
-  "particle-sliders-vibe[text-engine] @ git+https://github.com/HyperGAN/particle-sliders.git@d19d573645001a4bdffebe933d79911319965d21#subdirectory=packages/particle-sliders-vibe",
+  "particle-sliders-vibe[text-engine] @ git+https://github.com/HyperGAN/particle-sliders.git@a1719f31d3369630c208894077262f1f17abd64c#subdirectory=packages/particle-sliders-vibe",
   "transformers @ git+https://github.com/huggingface/transformers.git@6173a2f679ff4ed393afc499aefc569da7e68bc1",
   "triton==3.7.1",
 ]
 
 [project.scripts]
 inkling-vibe = "inkling_vibe:main"
+inkling-base-vibe = "inkling_base:main"
+
+[project.entry-points."particle_sliders.text_vibe_backends"]
+inkling-2-mini-base = "inkling_base:BACKEND"
+
+[project.entry-points."particle_sliders.merge_backends"]
+inkling-2-mini-base = "particle_sliders_vibe.text_merge:merge"
 
 [tool.setuptools]
 packages = ["inkling2_native"]
-py-modules = ["inkling_vibe"]
+py-modules = ["inkling_vibe", "inkling_base", "inkling_song"]
 
 [tool.setuptools.package-data]
 inkling2_native = ["model-lock*.json"]
