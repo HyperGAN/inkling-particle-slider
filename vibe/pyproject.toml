@@ -10,7 +10,7 @@ requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
-  "particle-sliders-vibe[text-engine] @ git+https://github.com/HyperGAN/particle-sliders.git@a48e456168fe910549348a4f28a48ad905144215#subdirectory=packages/particle-sliders-vibe",
+  "particle-sliders-vibe[text-engine] @ git+https://github.com/HyperGAN/particle-sliders.git@a1719f31d3369630c208894077262f1f17abd64c#subdirectory=packages/particle-sliders-vibe",
   "transformers @ git+https://github.com/huggingface/transformers.git@6173a2f679ff4ed393afc499aefc569da7e68bc1",
   "triton==3.7.1",
 ]
