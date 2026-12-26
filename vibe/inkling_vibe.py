@@ -19,6 +19,7 @@ PAIRED_SOURCE_018 = "165aedf3c93cd3853ad0e98c691ab7945419caf06cfc00d400f11f6031e
 PAIRED_SOURCE_0181 = "6aeb8a875b49ed2a3ce648e3df2c7cd2f6eb4b736bcdf03b6ef618a1084429d1"
 PAIRED_SOURCE_0191 = "d9d902120bf5f6eafa239b1d42d484d48ad4ff7c36f33f02cbbc5a65b689ad9e"
 PAIRED_SOURCE_0200 = "ef86091d776d17e1a8844118ca25cb7ff12839f34ee1c2a97dfae684837268ab"
+PAIRED_SOURCE_0201 = "137d58ddca1fc8e6e37a38f5967b8db693491ebea54590716d5810e30266ad33"
 LAST_BLOCK = "last-block-attention-v1"
 ALL_QO = "all-layers-qo-v2"
 # These digests correspond to deployed native loaders. Every model file, the
@@ -81,6 +82,7 @@ class InklingVibeModel(TextModel):
         protocol = previous.get("protocol")
         source = previous["native"].get("implementation_sha256")
         earlier = {
+            PAIRED_SOURCE_0201: (PAIRED_SOURCE_0200, PAIRED_SOURCE_0191, PAIRED_SOURCE_0181, PAIRED_SOURCE_018),
             PAIRED_SOURCE_0200: (PAIRED_SOURCE_0191, PAIRED_SOURCE_0181, PAIRED_SOURCE_018),
             PAIRED_SOURCE_0191: (PAIRED_SOURCE_0181, PAIRED_SOURCE_018),
             PAIRED_SOURCE_0181: (PAIRED_SOURCE_018,),

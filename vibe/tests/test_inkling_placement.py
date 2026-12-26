@@ -9,7 +9,7 @@ from torch import nn
 
 from inkling_base import InklingBaseModel
 from inkling_vibe import (ALL_QO, HISTORICAL_SOURCES, LAST_BLOCK, PAIRED_SOURCE_018, PAIRED_SOURCE_0181,
-                          PAIRED_SOURCE_0191, PAIRED_SOURCE_0200, PROTOCOL, InklingVibeModel)
+                          PAIRED_SOURCE_0191, PAIRED_SOURCE_0200, PAIRED_SOURCE_0201, PROTOCOL, InklingVibeModel)
 from inkling2_native.paired_runtime import Runtime, attention_targets
 from particle_sliders.anima_v2 import PROFILE as CYCLE28_PROFILE
 from particle_sliders.joint2 import PROFILE, SharedNetBranch
@@ -35,18 +35,20 @@ def tower(layers=2):
                                                   ("0.18.1", CYCLE28_PROFILE), ("0.18.1", PROFILE),
                                                   ("0.19.0", CYCLE28_PROFILE), ("0.19.0", PROFILE),
                                                   ("0.19.1", CYCLE28_PROFILE), ("0.19.1", PROFILE),
-                                                  ("0.20.0", CYCLE28_PROFILE), ("0.20.0", PROFILE)])
+                                                  ("0.20.0", CYCLE28_PROFILE), ("0.20.0", PROFILE),
+                                                  ("0.20.1", CYCLE28_PROFILE), ("0.20.1", PROFILE)])
 def test_paired_raw_replays_on_current_runtime(tmp_path, release, formulation):
-    assert version("particle-sliders-core") == version("particlegan") == "0.20.0"
+    assert version("particle-sliders-core") == version("particlegan") == "0.20.1"
     t = tower()
     model = nn.Module()
     model.model = t
     from inkling2_native.paired_runtime import source_sha
-    assert source_sha() == PAIRED_SOURCE_0200
-    native = dict(model="fixture", implementation_sha256=PAIRED_SOURCE_0200, files={"weights": "same"})
+    assert source_sha() == PAIRED_SOURCE_0201
+    native = dict(model="fixture", implementation_sha256=PAIRED_SOURCE_0201, files={"weights": "same"})
     host = InklingVibeModel(SimpleNamespace(model=model, tokenizer=None, identity=native))
     saved = host.identity
-    earlier = {"0.18.0": PAIRED_SOURCE_018, "0.18.1": PAIRED_SOURCE_0181, "0.19.1": PAIRED_SOURCE_0191}
+    earlier = {"0.18.0": PAIRED_SOURCE_018, "0.18.1": PAIRED_SOURCE_0181,
+               "0.19.1": PAIRED_SOURCE_0191, "0.20.0": PAIRED_SOURCE_0200}
     if release in earlier:
         saved = dict(saved, native=dict(native, implementation_sha256=earlier[release]))
         assert not host.matches_frozen_identity(dict(saved, native=dict(saved["native"], files={})))
@@ -173,11 +175,11 @@ def test_base_merge_preserves_calibrated_signed_weights_on_all_native_targets(tm
         host.mixer.close()
 
 
-@pytest.mark.parametrize("release", ["0.17.0", "0.18.0", "0.18.1", "0.19.0", "0.19.1", "0.20.0"])
+@pytest.mark.parametrize("release", ["0.17.0", "0.18.0", "0.18.1", "0.19.0", "0.19.1", "0.20.0", "0.20.1"])
 @torch.no_grad()
 def test_base_readout_isolated_on_raw_load_and_merged_replay(tmp_path, release):
     from inkling_base import (BASE_SOURCE_017, BASE_SOURCE_018, BASE_SOURCE_0181, BASE_SOURCE_LONG_0191,
-                              BASE_SOURCE_LONG_0200, READOUT, READOUT_TARGETS)
+                              BASE_SOURCE_LONG_0200, BASE_SOURCE_LONG_0201, READOUT, READOUT_TARGETS)
     from particle_sliders.calibration import calibrate
     from particle_sliders_vibe.text_merge import merge
 
@@ -187,13 +189,13 @@ def test_base_readout_isolated_on_raw_load_and_merged_replay(tmp_path, release):
         model.model.norm = nn.LayerNorm(8)
         model.model.config = SimpleNamespace(hidden_size=8)
         runtime = SimpleNamespace(model=model, tokenizer=None,
-                                  identity=dict(model="base-fixture", implementation_sha256=BASE_SOURCE_LONG_0200))
+                                  identity=dict(model="base-fixture", implementation_sha256=BASE_SOURCE_LONG_0201))
         return InklingBaseModel(runtime)
 
     host = fixture()
     saved = dict(host.identity, protocol=READOUT)
     earlier = {"0.17.0": BASE_SOURCE_017, "0.18.0": BASE_SOURCE_018, "0.18.1": BASE_SOURCE_0181,
-               "0.19.1": BASE_SOURCE_LONG_0191}
+               "0.19.1": BASE_SOURCE_LONG_0191, "0.20.0": BASE_SOURCE_LONG_0200}
     if release in earlier:
         source = earlier[release]
         saved["native"] = dict(saved["native"], implementation_sha256=source)
