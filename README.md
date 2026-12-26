@@ -178,6 +178,11 @@ A saved merge needs matching placements across its sources.
 
 ## Train a slider from a phrase
 
+For a fresh Vibe fit, Export v2 calibrates the final up projections using the
+matched training histories. Strength selection and LoRA distillation use the
+saved teacher. Keep the fit and published slider with their `.export-v2.json`
+receipts for replay.
+
 The separate `vibe` package runs the shared text `--vibe` workflow on Inkling’s frozen three-pass CUDA model and trains with stock Unified v22 from ParticleGAN 0.20.1. Start in a separate Python 3.12 environment, install a CUDA build of Torch 2.13, and install the product from this checkout.
 
 ```sh
@@ -214,6 +219,11 @@ matched outputs, RAW exports, and resumable FULL checkpoints. The screen
 records fresh OFF and explicit-positive replies on its four held-out prompts in
 `controls.json`. Resuming validates the saved replies against their runtime and prompt
 identities and generates any missing controls before continuing the fit.
+
+Fresh searches use Export v2 on training rows before the final candidate
+screen. The screen reopens each delivered RAW and checks the accompanying
+`.export-v2.json` receipt against its FULL checkpoint. Keep these files together
+for replay. Intermediate checkpoints retain the optimizer and live training state.
 
 ```bash
 python experiments/bullet-margin/run_search.py ./model ./run-bullet-margin

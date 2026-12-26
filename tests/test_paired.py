@@ -95,6 +95,22 @@ def test_native_paired_game_preserves_zero_gain_and_releases_all_hooks(tmp_path,
         session.step()
         raw_path, full_path = tmp_path / "RAW.pt", tmp_path / "FULL.pt"
         full = session.checkpoint(full_path)
+        if formulation == PROFILE:
+            from inkling2_sliders.cli import candidate_weights, hash_network
+            from particle_sliders.export_v2 import verify_receipt
+
+            delivered = tmp_path / "native.pt"
+            before = hash_network(native.network.state_dict())
+            for _ in range(2):
+                with candidate_weights(session, delivered, full_path) as teacher:
+                    assert teacher == verify_receipt(delivered)["sha256"]
+                    assert hash_network(native.network.state_dict()) == hash_network(read_inference(delivered)["network"])
+                assert hash_network(native.network.state_dict()) == before
+                assert session.checkpoint()["sha256"] == full["sha256"]
+            other = tmp_path / "other.pt"
+            other.write_bytes(b"changed")
+            with pytest.raises(ValueError, match="different FULL"), candidate_weights(session, delivered, other):
+                pytest.fail("Accepted an unrelated checkpoint")
         session.export_inference(raw_path)
         raw = read_inference(raw_path)
         assert raw["origin"]["completed_steps"] == 1 and raw["specification"]["backend"] == BACKEND
