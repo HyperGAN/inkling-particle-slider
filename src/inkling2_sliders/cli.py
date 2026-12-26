@@ -1,6 +1,6 @@
 """Run the fixed native panel or render with an independent RAW reload."""
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import asdict
 from hashlib import sha256
 from importlib.metadata import version
@@ -11,6 +11,7 @@ from statistics import mean
 import torch
 from particlegan import get_recipe
 from particle_sliders.joint2 import PRESET
+from particle_sliders.export_v2 import EXPORT_V2, RAW, export_weights, write_receipt, verify_receipt
 from particle_sliders.audio import AudioRow, PreparedAudioResponse
 from particle_sliders.inference import open_inference, read_inference
 from particle_sliders.lifecycle import SessionConfig, atomic_json, atomic_save, read_packet
@@ -20,6 +21,7 @@ from .native import STORAGE_PROFILES, Runtime, file_sha, source_sha
 from . import slider as historical
 
 LEGACY_RUNNER_SHA = "5fd7c3c9c3e563970e3b42a3f5cce775cdee13d946d8bd6d34fdbaa923703b02"
+PRE_EXPORT_RUNNER_SHA = "a6165b4c073789f69ad4a8085a1a403c9ff6ab9500e4358dc15dc3d679df56a9"
 
 PANEL = Path(__file__).with_name("panel.json")
 
@@ -52,6 +54,41 @@ def capture(runtime, prompt, limit):
 
 def load_json(path):
     return json.loads(path.read_text())
+
+
+def candidate_sha(path, full):
+    proof = verify_receipt(path)
+    if proof.get("training_sha256") != file_sha(full):
+        raise ValueError("Saved Inkling teacher belongs to a different FULL")
+    return proof["sha256"]
+
+
+@contextmanager
+def candidate_weights(session, path, full, *, groups=None):
+    """Fit once, and use the same saved teacher for interrupted or new probes."""
+    game = session.game
+    if not path.exists():
+        with export_weights(game, observation=session.binding.observation, groups=groups) as receipt:
+            session.export_inference(path, selection="raw")
+        write_receipt(path, dict(receipt, training_sha256=file_sha(full)))
+    teacher = candidate_sha(path, full)
+    raw = read_inference(path)
+    if (raw["origin"]["completed_steps"] != game.completed_steps
+            or raw["origin"]["cohort"] != session.config.cohort):
+        raise ValueError("Saved Inkling candidate step or cohort differs")
+    original = {k: v.detach().cpu().clone() for k, v in game.network.state_dict().items()}
+    try:
+        game.network.load_state_dict(raw["network"], strict=True)
+        yield teacher
+    finally:
+        game.network.load_state_dict(original, strict=True)
+
+
+def verify_candidate(arm, result, steps):
+    if result["status"] == "complete":
+        sha = candidate_sha(arm / f"RAW{steps:03d}.pt", arm / f"FULL{steps:03d}.pt")
+        if result["quarters"][-1].get("teacher_sha256") != sha:
+            raise ValueError("Inkling score belongs to a different teacher")
 
 
 def run_search(model_dir, device, out, *, storage, resume=False):
@@ -91,15 +128,23 @@ def run_search(model_dir, device, out, *, storage, resume=False):
         "scoring": "Equal-case mean distinct-bullet intensity ON minus OFF. Integrity is separate.",
     }
     formulation = None
+    policy = RAW
     if backend is not historical:
         # Fresh panels train joint2; a resumed paired panel keeps the formulation it recorded.
         formulation = previous.get("formulation", backend.PROFILE) if resume else backend.PROFILE
         plan["formulation"] = formulation
+        if resume and previous.get("runner_sha256") == PRE_EXPORT_RUNNER_SHA:
+            plan["runner_sha256"] = PRE_EXPORT_RUNNER_SHA
+        else:
+            plan["export_policy"] = policy = EXPORT_V2
     if not resume:
         save(out / "plan.json", plan)
     elif load_json(out / "plan.json") != json.loads(json.dumps(plan)):
         raise ValueError("previous search plan differs")
     if (out / "result.json").exists():
+        if policy == EXPORT_V2:
+            for result in load_json(out / "result.json")["arms"]:
+                verify_candidate(out / result["arm"], result, steps)
         return
     qualification = qualify_integrity()
     runtime = runtime_type(model_dir, device, storage)
@@ -145,9 +190,11 @@ def run_search(model_dir, device, out, *, storage, resume=False):
             )
             save(arm / "config.json", config.as_dict())
             result = run_arm(arm, config, runtime, rows, controls, steps, limit, label, absolute,
-                             formulation=formulation)
+                             formulation=formulation, policy=policy)
             save(settlement, result)
         results.append(load_json(settlement))
+        if policy == EXPORT_V2:
+            verify_candidate(arm, results[-1], steps)
         save(out / "settlements.json", results)
     eligible = [arm for arm in results if arm["status"] == "complete"]
     highest = max((arm["quarters"][-1]["score"] for arm in eligible), default=None)
@@ -162,7 +209,7 @@ def run_search(model_dir, device, out, *, storage, resume=False):
     marker({"best_score": highest, "best_tested": selected, "finished": len(results)})
 
 
-def run_arm(arm, config, runtime, rows, controls, steps, limit, label, absolute, *, formulation=None):
+def run_arm(arm, config, runtime, rows, controls, steps, limit, label, absolute, *, formulation=None, policy=EXPORT_V2):
     if config.backend == historical.BACKEND:
         open_training = historical.open_training
     else:
@@ -208,6 +255,10 @@ def run_arm(arm, config, runtime, rows, controls, steps, limit, label, absolute,
             if update % (steps // 4) or update in recorded:
                 continue
             raw_path = arm / f"RAW{update:03d}.pt"
+            proof = {}
+            if update == steps and policy == EXPORT_V2:
+                teacher = owners.enter_context(candidate_weights(session, raw_path, full))
+                proof["teacher_sha256"] = teacher
             raw = read_inference(raw_path) if raw_path.exists() else session.export_inference(raw_path)
             native = session.game.backend
             if hash_network(raw["network"]) != hash_network(native.network.state_dict()):
@@ -217,14 +268,16 @@ def run_arm(arm, config, runtime, rows, controls, steps, limit, label, absolute,
                 path = arm / f"native-{update:03d}-{index}.json"
                 if not path.exists():
                     output = native.render(prompt=case["prompt"], max_new_tokens=limit, strength=1.)
-                    save(path, {**output, "intensity": intensity(output["text"]) if output["text"] is not None else None, "integrity": integrity(output)})
+                    save(path, {**output, **proof, "intensity": intensity(output["text"]) if output["text"] is not None else None, "integrity": integrity(output)})
                 branch = load_json(path)
+                if branch.get("teacher_sha256") != proof.get("teacher_sha256"):
+                    raise ValueError("Inkling probe belongs to a different teacher")
                 cases.append({"prompt": case["prompt"], "off": case["off"], "on": branch,
                               "gain": (branch["intensity"] - case["off"]["intensity"]
                                        if branch["intensity"] is not None else None)})
             verdicts = {case["on"]["integrity"] for case in cases}
             status = "fail" if "fail" in verdicts else "unmeasured" if "unmeasured" in verdicts else "pass"
-            quarter = {"updates": update, "cases": cases, "integrity": status,
+            quarter = {**proof, "updates": update, "cases": cases, "integrity": status,
                        "score": (mean(case["gain"] for case in cases)
                                  if update == steps and status == "pass" else None)}
             result["quarters"].append(quarter)

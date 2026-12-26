@@ -1,5 +1,6 @@
 """Fixed-profile routed bullet-margin LR screen with RAW finished-text selection."""
 import argparse
+from contextlib import ExitStack
 from dataclasses import asdict
 from fractions import Fraction
 import json
@@ -10,15 +11,18 @@ from statistics import median
 
 import torch
 from particlegan import DEFAULT_RECIPE, get_recipe
+from particle_sliders.export_v2 import EXPORT_V2, RAW
 from particle_sliders.inference import read_inference
 from particle_sliders.lifecycle import SessionConfig, atomic_json, atomic_save, read_packet
 
 from inkling2_sliders.bullet import BACKEND, MarginRow, open_training, prepare_rows
-from inkling2_sliders.cli import capture, hash_network, rate_options
+from inkling2_sliders.cli import (PRE_EXPORT_RUNNER_SHA, candidate_weights, capture,
+                                 hash_network, rate_options, verify_candidate)
 from inkling2_sliders.measurement import intensity, integrity, qualify_integrity
 from inkling2_sliders.native import Runtime, file_sha
 
 SEED = 17361
+PRE_EXPORT_SCREEN = "01b20b8f40146ef56b466b76b4cfcf66b7c97b3f5ad9615055ee21d17f8dd027"
 STEPS = 64
 BATCH = 6
 
@@ -69,7 +73,10 @@ def matched_controls(runtime, panel, path):
     }
     plan_path = path.with_name("control-plan.json")
     if plan_path.exists():
-        if read(plan_path) != binding:
+        prior = read(plan_path)
+        if prior.get("runner_sha256") == PRE_EXPORT_SCREEN:
+            binding.update(runner_sha256=PRE_EXPORT_SCREEN, capture_sha256=PRE_EXPORT_RUNNER_SHA)
+        if prior != binding:
             raise ValueError("native bullet control plan differs from the frozen run")
     else:
         atomic_json(plan_path, binding)
@@ -103,7 +110,7 @@ def matched_controls(runtime, panel, path):
     return controls
 
 
-def run_arm(runtime, rows, coeff, run, panel, control, label, absolute, options):
+def run_arm(runtime, rows, coeff, run, panel, control, label, absolute, options, *, policy=EXPORT_V2):
     arm = run / label
     arm.mkdir(exist_ok=True)
     training_file = run / "panel.json"
@@ -128,6 +135,7 @@ def run_arm(runtime, rows, coeff, run, panel, control, label, absolute, options)
         state = "stopped" if failed["integrity"] == "fail" else "unmeasured"
     else:
         session = open_training(cfg, resume=latest, resident=runtime, prepared=rows)
+        delivery = ExitStack()
         try:
             if start == 0:
                 if not torch.equal(session.game.backend.sample(rows[0]), rows[0].neutral):
@@ -145,6 +153,12 @@ def run_arm(runtime, rows, coeff, run, panel, control, label, absolute, options)
                 if step % (STEPS // 4) or step in quarters:
                     continue
                 raw_path = arm / f"RAW{step:03d}.pt"
+                proof = {}
+                if step == STEPS and policy == EXPORT_V2:
+                    # All dash and preservation sites from one prompt stay together.
+                    groups = [row.prefix[:len(row.prefix) - row.position] for row in rows]
+                    proof["teacher_sha256"] = delivery.enter_context(
+                        candidate_weights(session, raw_path, full, groups=groups))
                 raw = read_inference(raw_path) if raw_path.exists() else session.export_inference(raw_path)
                 native = session.game.backend
                 if hash_network(raw["network"]) != hash_network(native.network.state_dict()):
@@ -155,8 +169,11 @@ def run_arm(runtime, rows, coeff, run, panel, control, label, absolute, options)
                     c = control[position["index"]]
                     path = arm / f"native-{step:03d}-{index}.json"
                     if not path.exists():
-                        atomic_json(path, observed(native, c["prompt"], position["strength"], panel["max_new_tokens"]))
+                        atomic_json(path, {**observed(native, c["prompt"], position["strength"], panel["max_new_tokens"]),
+                                           **proof})
                     on = read(path)
+                    if on.get("teacher_sha256") != proof.get("teacher_sha256"):
+                        raise ValueError("Bullet margin probe belongs to a different teacher")
                     off = c["off"]
                     gain = (Fraction(round(on["intensity"] * 3) - round(off["intensity"] * 3), 3)
                             if on["intensity"] is not None else None)
@@ -169,7 +186,7 @@ def run_arm(runtime, rows, coeff, run, panel, control, label, absolute, options)
                 )
                 score = (sum(Fraction(case["gain"]) for case in results) / len(results)
                          if integrity_result == "pass" and step == STEPS else None)
-                quarter = {"updates": step, "integrity": integrity_result, "cases": results,
+                quarter = {**proof, "updates": step, "integrity": integrity_result, "cases": results,
                            "score": str(score) if score is not None else None}
                 quarters[step] = quarter
                 atomic_json(arm / f"quarter-{step:03d}.json", quarter)
@@ -185,7 +202,10 @@ def run_arm(runtime, rows, coeff, run, panel, control, label, absolute, options)
                         raise ValueError("restored bullet FULL checkpoint differs")
                     atomic_json(arm / "full-replay.json", {"updates": step, "sha256": read_packet(full)["sha256"]})
         finally:
-            session.close()
+            try:
+                delivery.close()
+            finally:
+                session.close()
     result = {"arm": label, "status": state, "absolute_rates": absolute,
               "initial": hash_network(read_inference(initial)["network"]), "quarters": list(quarters.values())}
     atomic_json(arm / "settlement.json", result)
@@ -235,7 +255,13 @@ def main():
         "edits": len(edits), "preservation_rows": len(rows) - len(edits),
         "rate_options": rates, "stock_recipe": asdict(recipe),
     }
-    if (run / "plan.json").exists() and json.loads(json.dumps(plan)) != read(run / "plan.json"):
+    previous = read(run / "plan.json") if (run / "plan.json").exists() else None
+    if previous is not None and previous.get("script_sha256") == PRE_EXPORT_SCREEN:
+        policy = RAW
+        plan["script_sha256"] = PRE_EXPORT_SCREEN
+    else:
+        plan["export_policy"] = policy = EXPORT_V2
+    if previous is not None and json.loads(json.dumps(plan)) != previous:
         raise ValueError("frozen plan differs")
     atomic_json(run / "plan.json", plan)
     print(json.dumps({"matched_targets": len(rows), "response_scale": coeff}), flush=True)
@@ -243,7 +269,9 @@ def main():
     for label, absolute, options in rates:
         settlement = run / label / "settlement.json"
         result = (read(settlement) if settlement.exists()
-                  else run_arm(runtime, rows, coeff, run, panel, controls, label, absolute, options))
+                  else run_arm(runtime, rows, coeff, run, panel, controls, label, absolute, options, policy=policy))
+        if policy == EXPORT_V2:
+            verify_candidate(run / label, result, STEPS)
         results.append(result)
     if len({a["initial"] for a in results}) != 1:
         raise ValueError("rate candidates did not share a matched adapter initialization")
